@@ -10,6 +10,13 @@
 
 ## Crash Log & Post-Mortems
 
+### 2026-06-30 — Login fails in preview iframe (third-party cookie blocking)
+- **Symptom**: User enters correct credentials, clicks Sign in, but stays on the signin page / gets bounced back. No visible error.
+- **Root cause**: The preview panel is an iframe on a different domain than the chat UI (chat on `chat.z.ai`, preview on `preview-chat-*.space-z.ai`). NextAuth's default cookie config uses `SameSite=Lax`, which Chrome/Safari/Firefox silently DROP when set in a third-party (iframe) context. The POST `/api/auth/callback/credentials` returns 200 and sets the cookie, but the browser discards it immediately. The next navigation to `/dashboard/` has no session → `requireOrg()` redirects to `/auth/signin` → user is stuck in a loop that looks like "login doesn't work."
+- **Fix**: Explicitly configured NextAuth cookies in `src/lib/auth.ts` with `sameSite: "none"`, `secure: true`, `httpOnly: true`. This tells the browser the cookie is intended for cross-site use and should be retained in iframe contexts. `Secure` is required for `SameSite=None` (the preview URL is HTTPS, so this works).
+- **Verification**: Raw `Set-Cookie` header now reads `...; Path=/; HttpOnly; Secure; SameSite=None`. curl confirms: with cookie → 200 + dashboard content; without cookie → 307 to signin. Browser flow: clear cookies → login → `/dashboard/` renders "Welcome, Sarah".
+- **Lesson**: Any auth system running inside a preview/embedded iframe needs `SameSite=None; Secure` cookies. Default `SameSite=Lax` will silently break login in third-party contexts.
+
 ### 2026-06-30 — Production build crash on `/auth/signin` (useSearchParams Suspense)
 - **Symptom**: `bun run build` failed with `useSearchParams() should be wrapped in a suspense boundary at page "/auth/signin"`. Dev mode worked because Next.js bailed out to client-side rendering, but the production build (and any static prerender attempt) crashed.
 - **Root cause**: `src/app/auth/signin/page.tsx` called `useSearchParams()` directly in the page component (line 16). Next.js requires any component using `useSearchParams()` to be wrapped in a `<Suspense>` boundary so the static shell can prerender without the search params.

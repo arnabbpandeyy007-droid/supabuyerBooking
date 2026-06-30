@@ -18,6 +18,39 @@ const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET
 
 export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
+  // Cookies must be SameSite=None + Secure so the session survives inside
+  // the preview iframe (which is a third-party context from the browser's
+  // perspective — chat UI on one domain, preview app on another).
+  // Without this, Chrome/Safari/Firefox silently drop the session cookie
+  // and the user gets bounced back to the signin page after every login.
+  cookies: {
+    sessionToken: {
+      name: "next-auth.session-token",
+      options: {
+        httpOnly: true,
+        sameSite: "none",
+        path: "/",
+        secure: true,
+      },
+    },
+    callbackUrl: {
+      name: "next-auth.callback-url",
+      options: {
+        sameSite: "none",
+        path: "/",
+        secure: true,
+      },
+    },
+    csrfToken: {
+      name: "next-auth.csrf-token",
+      options: {
+        httpOnly: true,
+        sameSite: "none",
+        path: "/",
+        secure: true,
+      },
+    },
+  },
   pages: {
     signIn: "/auth/signin",
     signOut: "/auth/signin",

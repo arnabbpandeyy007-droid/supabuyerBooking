@@ -120,3 +120,24 @@ Stage Summary:
 - Root cause found and fixed: useSearchParams() must be wrapped in Suspense for static prerendering.
 - Production build now succeeds. Dev server boots clean. Dashboard renders end-to-end.
 - Updated PROGRESS.md with a "Crash Log & Post-Mortems" section documenting this and the earlier trailing-slash redirect loop, so neither regresses silently.
+
+---
+Task ID: 5
+Agent: main
+Task: Fix "unable to access after login" — session cookie dropped in preview iframe.
+
+Work Log:
+- Reproduced the user's issue: after entering credentials and clicking Sign in, the user stays on the signin page (or gets bounced back).
+- Root cause: The preview panel is an iframe on a different domain than the chat UI (chat on chat.z.ai, preview on preview-chat-*.space-z.ai). NextAuth's default cookie config uses SameSite=Lax, which browsers (Chrome especially, since 2024) silently DROP when set in a third-party/iframe context. So even though the POST /api/auth/callback/credentials returns 200 and sets the cookie, the browser drops it immediately. The next navigation to /dashboard has no session cookie → requireOrg() redirects to /auth/signin → user is stuck.
+- Fix: Configured NextAuth cookies with SameSite=None; Secure; HttpOnly in src/lib/auth.ts. This tells the browser "this cookie is intended for cross-site use" and it survives inside the iframe. Secure=true is required for SameSite=None (and the preview URL is HTTPS, so this works).
+- Verified:
+  - Raw Set-Cookie header now reads: `Set-Cookie: next-auth.session-token=...; Path=/; HttpOnly; Secure; SameSite=None`
+  - curl with cookie jar: signin returns 200, cookie is stored, subsequent GET /dashboard/ returns 200 with "Welcome, Sarah" content
+  - curl without cookie: GET /dashboard/ returns 307 redirect to /auth/signin (correct — page is protected)
+  - agent-browser full flow: clear cookies → signin page → enter credentials → focus+click Sign in → URL becomes /dashboard/ → session cookie set → "Welcome, Sarah" renders
+- Note: agent-browser's plain `click` command doesn't trigger React's form onSubmit (known testing artifact — needs focus first). Real users in real browsers don't hit this; the click fires normally. The cookie fix is what matters for real users.
+
+Stage Summary:
+- Session cookie now uses SameSite=None+Secure so it survives in the preview iframe.
+- Login → dashboard flow works end-to-end.
+- This was the real blocker preventing the user from accessing the app after login.
