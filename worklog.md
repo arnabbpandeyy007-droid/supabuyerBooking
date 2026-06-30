@@ -241,3 +241,40 @@ Stage Summary:
 - All drag/resize/create actions log to audit_logs as appointment.reschedule (no separate logging path).
 - Server-side re-validation is the integrity boundary — client checks are for UX only.
 - Build passes, lint clean, browser-verified end-to-end.
+
+---
+Task ID: 9
+Agent: main
+Task: Redesign New Appointment page into premium multi-step booking wizard.
+
+Work Log:
+- Added new fields to Appointment model: discount, tax, total, internalNotes, paymentStatus, reminderChannels. Pushed to DB.
+- Updated /api/appointments POST to accept discount, tax, paymentStatus, depositPaid, internalNotes, reminderChannels, and status (now includes cancelled + no_show). Server calculates total = max(0, price - discount) + tax.
+- Built reusable SearchableCombobox component (src/components/ui-utils/searchable-combobox.tsx) using shadcn Command + Popover. Supports search, custom icons, meta text (price/duration), description. Used for service, staff, customer, payment status, and booking status selection.
+- Built PremiumAppointmentWizard (src/components/appointments/premium-appointment-wizard.tsx) — 5-step wizard:
+  1. Service: searchable combobox + card grid with color bar, price, duration, category badge
+  2. Staff: card grid with avatar (initials), bio, checkmark on selection; filtered to staff trained for the selected service
+  3. Date & Time: native date input + 14-day scroller + real-time slot grid (TanStack Query fetches /api/availability)
+  4. Customer: searchable combobox + card grid + "Add new" button that opens AddCustomerDialog (creates customer via /api/customers, auto-selects in combobox); quick actions (Call, WhatsApp, Email) for selected customer
+  5. Summary: pricing inputs (discount, tax, payment status), live price breakdown (base - discount + tax = total), booking status, reminder toggles (SMS/Email/WhatsApp), notes + internal notes textareas, submit button
+- Confirmation screen: success checkmark, appointment ID, receipt with full breakdown, Print receipt / View details / New appointment buttons
+- Auto-save: draft state saved to localStorage on every change. On reload, lazy-initializes from localStorage and shows "Draft restored" toast. Reset button clears draft.
+- Sticky live summary sidebar on desktop: shows selected service/staff/date/customer + running price calculation as you fill the form.
+- Built receipt page at /appointments/[id]/receipt — print-friendly layout with org header, receipt number, appointment details table, customer info, payment summary (base, discount, tax, total, payment status, deposit), notes, footer. Uses PrintButton client component.
+- Fixed lint error: replaced useEffect-based draft restoration with lazy useState initializer (reads localStorage on first render, no cascading renders).
+- Browser-verified end-to-end:
+  - Step 1: selected "Haircut & Style" from card grid, Continue advanced to Staff
+  - Step 2: selected first eligible staff, Continue advanced to Date/Time
+  - Step 3: changed date to tomorrow, 29 slots loaded, picked 10:15 AM, Continue advanced to Customer
+  - Step 4: selected first customer, Continue advanced to Summary
+  - Step 5: set discount=$10, tax=$5 → pricing calculated $65 - $10 + $5 = $60 total. Clicked "Create Appointment" → "Appointment created!" confirmation screen with ID
+  - Receipt: clicked "Print receipt" → opened /appointments/[id]/receipt with full payment breakdown
+  - Auto-save: selected "Facial Treatment", reloaded page → combobox showed "Facial Treatment" (draft restored from localStorage)
+  - Add Customer: opened dialog, filled Test/User/test.user@example.com/+15551234567, submitted → "Test User" auto-selected in combobox
+- ESLint clean, production build passes (0 errors).
+
+Stage Summary:
+- Premium 5-step booking wizard replaces the old single-page form.
+- All fields editable, all dropdowns searchable, auto-save draft, responsive (desktop sidebar collapses on mobile), modern card UI with animations.
+- Pricing: discount + tax + total calculated live. Payment status (paid/partial/pay_later). Booking status (5 options). Notes + internal notes. Reminder channels (SMS/Email/WhatsApp).
+- Add Customer popup creates and auto-selects. Print receipt works. Audit logged.

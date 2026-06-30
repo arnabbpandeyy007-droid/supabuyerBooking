@@ -334,9 +334,15 @@ model Appointment {
   source            String   @default("online")  // online | walk_in | staff_created
   recurrenceRuleId  String?
   notes             String?
+  internalNotes     String?
   cancellationReason String?
   price             Float    @default(0)
+  discount          Float    @default(0)
+  tax               Float    @default(0)
+  total             Float    @default(0)
+  paymentStatus     String   @default("pay_later") // paid | partial | pay_later
   depositPaid       Float    @default(0)
+  reminderChannels  String?  // comma-separated: sms,email,whatsapp
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
   organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
