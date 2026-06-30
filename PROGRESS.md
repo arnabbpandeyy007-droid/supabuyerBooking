@@ -10,6 +10,20 @@
 
 ## Crash Log & Post-Mortems
 
+### 2026-06-30 — Redirect loop on preview URL (cached 301/308 from trailing-slash config change)
+- **Symptom**: `ERR_TOO_MANY_REDIRECTS` on the preview domain. Could not reproduce on localhost or via curl — only appeared in real browsers.
+- **Root cause**: The `trailingSlash` config was changed from default (false) to `true` in an earlier fix. This caused two different permanent redirect responses to be cached by the browser at different times:
+  - Old config (trailingSlash: false): `/dashboard/` → `308` → `/dashboard` (cached permanently)
+  - New config (trailingSlash: true): `/dashboard` → `301` → `/dashboard/` (cached permanently)
+  - The browser replayed both cached redirects: `/dashboard` → (cached 301) → `/dashboard/` → (cached 308) → `/dashboard` → loop forever. The server no longer sends the 308, but the browser never asks the server — it uses the cached redirect.
+- **Why curl/localhost didn't reproduce**: curl doesn't cache redirects. localhost uses a different domain with no prior cached redirects. Only a real browser with history on the preview domain has the stale cached 308.
+- **Fix** (two parts, in `src/proxy.ts` — Next.js 16 renamed `middleware.ts` to `proxy.ts`):
+  1. Set `Cache-Control: no-store, no-cache, must-revalidate` on ALL responses (including page renders and redirects). This prevents any NEW redirect from being cached.
+  2. Set `Clear-Site-Data: "cache"` on the root URL `/` (and on its 307 redirect to `/dashboard` when logged in). When the user visits the homepage, the browser clears its entire cache for the origin — including the stale cached 308. This breaks the existing loop without requiring the user to manually clear their cache.
+- **Note**: The Next.js trailing-slash 301 redirect (`/dashboard` → `/dashboard/`) is generated at the routing level, BEFORE the proxy runs, so the proxy cannot add `Cache-Control` to it. This is acceptable because that 301 is correct and stable — caching it is fine. The problem was only the OLD cached 308, which `Clear-Site-Data` flushes.
+- **Verification**: `bun run build` passes clean (proxy compiles as "ƒ Proxy (Middleware)"). All redirect chains via curl terminate at 200. Browser test: login → dashboard renders "Welcome, Sarah" → no errors.
+- **Lesson**: When changing `trailingSlash` (or any redirect-producing config) on a deployed app, the browser's cached permanent redirects from the old config will conflict with the new config. Always set `Cache-Control: no-store` on redirect responses and add a `Clear-Site-Data: "cache"` escape hatch on a stable route (like `/`) to flush stale caches.
+
 ### 2026-06-30 — Login fails in preview iframe (third-party cookie blocking)
 - **Symptom**: User enters correct credentials, clicks Sign in, but stays on the signin page / gets bounced back. No visible error.
 - **Root cause**: The preview panel is an iframe on a different domain than the chat UI (chat on `chat.z.ai`, preview on `preview-chat-*.space-z.ai`). NextAuth's default cookie config uses `SameSite=Lax`, which Chrome/Safari/Firefox silently DROP when set in a third-party (iframe) context. The POST `/api/auth/callback/credentials` returns 200 and sets the cookie, but the browser discards it immediately. The next navigation to `/dashboard/` has no session → `requireOrg()` redirects to `/auth/signin` → user is stuck in a loop that looks like "login doesn't work."

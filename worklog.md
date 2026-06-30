@@ -174,3 +174,36 @@ Stage Summary:
 - 8 features delivered: blackout dates (schema + API + admin UI + availability integration), calendar legend, hover preview, jump-to-date, first-time/returning flag, no-show history + rebook, staff reassignment, printable schedule.
 - All verified working in browser.
 - Remaining features from the user's list for next batch: temporary slot hold, intake forms, deposit-on-hold, self-service reschedule/cancel link, embeddable widget, multi-timezone, multi-staff agenda view, resource scheduling, group/class bookings, multi-service sessions, travel-time buffers, iCal feed, last-minute deals.
+
+---
+Task ID: 7
+Agent: main
+Task: Fix ERR_TOO_MANY_REDIRECTS on preview URL.
+
+Work Log:
+- Step 1 (Identify the loop): Tested every route individually with curl. No single route loops. Traced full redirect chains with and without cookies — all terminate at 200. The loop only appears in real browsers, not curl. This pointed to browser-cached redirects.
+- Step 2 (Check middleware): No middleware.ts existed. Not the cause.
+- Step 3 (Check auth/session logic): Landing page redirects logged-in users to /dashboard. Dashboard redirects unauthenticated users to /auth/signin. Signin page renders regardless. No contradictory redirects found.
+- Step 4 (Check cookies): Session cookie is set with SameSite=None; Secure (fixed in previous task). Cookie domain is correct (no explicit domain = host-only, matches the preview domain). Not a cookie domain issue.
+- Step 5 (Check next.config.ts): Found trailingSlash: true (set in earlier fix). The earlier fix changed it from default (false) to true. This is the root cause — the browser cached a 308 from the OLD config (/dashboard/ → /dashboard) and a 301 from the NEW config (/dashboard → /dashboard/), creating a permanent loop in the browser's cache that the server can't break by changing code alone.
+- Root cause: Browser cached two CONFLICTING permanent redirects from different config versions:
+  - Old (trailingSlash: false): /dashboard/ → 308 → /dashboard (cached by browser)
+  - New (trailingSlash: true): /dashboard → 301 → /dashboard/ (cached by browser)
+  - Browser replays both: /dashboard → /dashboard/ → /dashboard → ... forever
+  - The server no longer sends the 308, but the browser never asks the server — it uses the cached redirect.
+- Fix (src/proxy.ts — Next.js 16 renamed middleware.ts to proxy.ts):
+  1. Set Cache-Control: no-store, no-cache, must-revalidate on ALL responses via the proxy. This prevents any NEW redirect from being cached.
+  2. Set Clear-Site-Data: "cache" on the root URL "/" (both on the 200 response when not logged in, AND on the 307 redirect to /dashboard when logged in). When the user visits the homepage, the browser clears its entire cache for the origin — including the stale cached 308 — before following any redirect. This breaks the existing loop without requiring the user to manually clear their cache.
+- Note: Next.js's trailing-slash 301 redirect (/dashboard → /dashboard/) is generated at the routing level, BEFORE the proxy runs, so the proxy cannot add Cache-Control to it. This is acceptable — that 301 is correct and stable. The problem was the OLD cached 308, which Clear-Site-Data flushes.
+- Discovered along the way: Next.js 16 deprecated the "middleware" file convention in favor of "proxy". Had to name the file proxy.ts and export `proxy` instead of `middleware`.
+- Verification:
+  - curl: /dashboard (no cookie) → 3 redirects → 200 (signin page). /dashboard (with cookie) → 1 redirect → 200 (dashboard). / (no cookie) → 0 redirects → 200. / (with cookie) → 2 redirects → 200 (dashboard). All chains terminate.
+  - Headers: / (root) now returns Clear-Site-Data: "cache" + Cache-Control: no-store. /dashboard/ returns Cache-Control: no-store. The 307 redirect from / (when logged in) ALSO includes Clear-Site-Data — confirmed the header reaches the browser before the redirect is followed.
+  - bun run build: passes clean, 0 errors, 0 warnings. Proxy compiles as "ƒ Proxy (Middleware)".
+  - Browser: cleared cookies → visited / (200) → navigated to /auth/signin/ → signed in as owner@demo.com → landed on /dashboard/ → "Welcome, Sarah" rendered → no console errors.
+
+Stage Summary:
+- Root cause: browser-cached conflicting 301/308 redirects from trailingSlash config change.
+- Fix: proxy.ts sets Cache-Control: no-store on all responses + Clear-Site-Data: "cache" on root URL to flush stale cached redirects.
+- Build passes. All redirect chains terminate at 200. Login → dashboard works end-to-end.
+- The user's browser will clear its stale cache the next time they visit the root URL "/".
