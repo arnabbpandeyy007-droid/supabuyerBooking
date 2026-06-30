@@ -207,3 +207,37 @@ Stage Summary:
 - Fix: proxy.ts sets Cache-Control: no-store on all responses + Clear-Site-Data: "cache" on root URL to flush stale cached redirects.
 - Build passes. All redirect chains terminate at 200. Login → dashboard works end-to-end.
 - The user's browser will clear its stale cache the next time they visit the root URL "/".
+
+---
+Task ID: 8
+Agent: main
+Task: Build drag-and-drop scheduling (batch 1) + keyboard move alternative.
+
+Work Log:
+- Added excludeAppointmentId parameter to isSlotBookable() in src/lib/availability.ts so the reschedule endpoint can check conflicts without the appointment conflicting with itself.
+- Built /api/appointments/[id]/reschedule (POST) — accepts newStartTime + optional newStaffId + notifyCustomer flag. Server-side re-validates: staff exists + active, staff trained for service, working hours, time-off, blackout dates, conflicts (excluding self), 1-hour lead time. Audit logs as "appointment.reschedule" with before/after times + staff. If notifyCustomer=true, logs that a notification was queued (actual notification system wires in Phase 3).
+- Built keyboard "Move appointment" dialog (src/components/appointments/move-appointment-dialog.tsx) — date/time/staff picker with same validation. On success, shows undo toast (7s window) that calls the reschedule API again with original values. Uses key prop to reset form state on open (avoids useEffect lint violation).
+- Added "Move / Reschedule" button to appointment detail page Actions card (alongside existing Confirm/Cancel/No-show/Delete actions).
+- Built multi-staff agenda view (src/components/calendar/multi-staff-agenda-view.tsx) with @dnd-kit:
+  - Staff columns × time rows grid (8 AM – 8 PM, 30-min slots)
+  - Draggable appointment blocks (useDraggable) with cursor-grab, drag overlay follows cursor
+  - Droppable time slots (useDroppable) per staff column — valid targets show green ring on hover, invalid (occupied) show red ring
+  - Client-side conflict check (isSlotBusy) for instant feedback before drop
+  - 30-min grid snapping (findNearestSlot)
+  - Confirmation dialog on drop showing From → To (date/time/staff), notify-customer toggle, and a note that the server re-validates
+  - Optimistic update: dialog closes immediately, API call fires, on failure rolls back via router.refresh() + error toast
+  - Undo toast (7s) on successful move — calls reschedule API with original values
+- Added "Agenda" as 4th view option in the calendar toolbar (day/week/month/agenda). Calendar page renders MultiStaffAgendaView when view=agenda, CalendarView otherwise.
+- Verified:
+  - Agenda view loads with 4 staff columns, appointments as draggable blocks, time labels on left
+  - Keyboard Move dialog: opened from appointment detail, changed time from 4 PM to 2 PM, submitted → "Moved to Tue, Jul 14 · 2:00 PM" toast with Undo button → appointment time updated on detail page
+  - Reschedule API via curl: successfully moved appointment (200 OK with updated times/staff), conflict detection works (409 "Conflicts with another appointment" when targeting occupied slot), past-date rejection works ("This slot is too soon")
+  - Audit log shows appointment.reschedule entries with before/after data
+  - ESLint clean, production build passes (0 errors, 0 warnings)
+- Deferred to next batch (per scoping decision): resize (edge-drag), drag-to-create (empty slot selection), drag from waitlist (needs waitlist UI), recurring series handling (needs recurring UI), real-time sync (needs WebSocket mini-service), auto-scroll, touch long-press.
+
+Stage Summary:
+- Delivered: multi-staff agenda view with drag-and-drop rescheduling (time + staff), conflict prevention with visual feedback, confirmation popover with notify-customer option, optimistic update + rollback, undo toast, and full keyboard alternative via Move dialog.
+- All drag/resize/create actions log to audit_logs as appointment.reschedule (no separate logging path).
+- Server-side re-validation is the integrity boundary — client checks are for UX only.
+- Build passes, lint clean, browser-verified end-to-end.

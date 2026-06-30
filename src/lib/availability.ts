@@ -206,8 +206,9 @@ export async function isSlotBookable(params: {
   staffId: string
   startTime: Date
   endTime: Date
+  excludeAppointmentId?: string // when rescheduling, exclude the appt being moved
 }): Promise<{ ok: boolean; reason?: string }> {
-  const { organizationId, serviceId, staffId, startTime, endTime } = params
+  const { organizationId, serviceId, staffId, startTime, endTime, excludeAppointmentId } = params
 
   const service = await db.service.findFirst({
     where: { id: serviceId, organizationId, isActive: true },
@@ -242,7 +243,7 @@ export async function isSlotBookable(params: {
   })
   if (!insideHours) return { ok: false, reason: "Outside working hours" }
 
-  // Check conflicts
+  // Check conflicts (excluding the appointment being rescheduled, if any)
   const [appts, timeOff] = await Promise.all([
     db.appointment.findMany({
       where: {
@@ -251,6 +252,7 @@ export async function isSlotBookable(params: {
         startTime: { lt: endTime },
         endTime: { gt: startTime },
         status: { in: ["pending", "confirmed"] },
+        ...(excludeAppointmentId ? { id: { not: excludeAppointmentId } } : {}),
       },
       include: { service: { select: { bufferBeforeMin: true, bufferAfterMin: true } } },
     }),

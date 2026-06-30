@@ -57,7 +57,7 @@ export function CalendarView({
   initialDate: Date
 }) {
   const router = useRouter()
-  const [view, setView] = useState<"day" | "week" | "month">(initialView)
+  const [view, setView] = useState<"day" | "week" | "month" | "agenda">(initialView)
   const [cursor, setCursor] = useState<Date>(initialDate)
   const [jumpDate, setJumpDate] = useState<string>(format(initialDate, "yyyy-MM-dd"))
 
@@ -99,7 +99,7 @@ export function CalendarView({
     changeDate(newCursor, view)
   }
 
-  function changeView(v: "day" | "week" | "month") {
+  function changeView(v: "day" | "week" | "month" | "agenda") {
     setView(v)
     const params = new URLSearchParams()
     params.set("view", v)
@@ -159,7 +159,7 @@ export function CalendarView({
           </div>
         </div>
         <div className="inline-flex rounded-md border overflow-hidden">
-          {(["day", "week", "month"] as const).map((v) => (
+          {(["day", "week", "month", "agenda"] as const).map((v) => (
             <button
               key={v}
               onClick={() => changeView(v)}

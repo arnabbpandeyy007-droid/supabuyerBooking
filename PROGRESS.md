@@ -79,6 +79,25 @@ The brief specified **Supabase + Postgres + RLS**. The sandbox provides **Prisma
 - [done] Audit Log viewer (filterable, CSV export)
 - [done] Business Settings (booking rules, cancellation policy, buffer times, brand color)
 
+### Batch 2 — Drag & Drop Scheduling (partial)
+- [done] Multi-staff agenda view (staff columns × time rows, new 4th calendar view)
+- [done] Drag to reschedule (time + staff reassignment) via @dnd-kit in agenda view
+- [done] Conflict prevention — pre-computed valid/invalid drop targets, visually flagged (green=valid, red=occupied)
+- [done] 30-min grid snapping on drop
+- [done] Confirmation dialog on drop (From → To summary, notify-customer toggle)
+- [done] Optimistic update + server-side re-validation + rollback on failure
+- [done] Undo toast (7s revert window) on successful move
+- [done] Keyboard "Move appointment" dialog (full keyboard path, same validation + undo)
+- [done] Reschedule API with excludeAppointmentId for conflict checking (server is the integrity boundary)
+- [done] Audit logging as appointment.reschedule (before/after times + staff)
+- [todo] Resize to change duration (edge-drag, grid-snapped)
+- [todo] Drag-to-create (click-drag empty slots to open booking modal)
+- [todo] Drag from waitlist (needs waitlist UI first)
+- [todo] Recurring series handling (needs recurring UI first)
+- [todo] Real-time sync across viewers (needs WebSocket mini-service)
+- [todo] Auto-scroll while dragging
+- [todo] Touch long-press to initiate drag
+
 ### Batch 1 — Additional Scheduling/Calendar Features
 - [done] Blackout dates (business-level closures — holidays, training days) — schema + API + admin UI + availability engine integration
 - [done] Calendar legend (color-coding key by service)

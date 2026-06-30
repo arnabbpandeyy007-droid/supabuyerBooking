@@ -10,6 +10,7 @@ import { format } from "date-fns"
 import { ArrowLeft, Calendar, Clock, User, Mail, Phone, DollarSign, FileText, UserX, Sparkles, Repeat } from "lucide-react"
 import { AppointmentActions } from "@/components/appointments/appointment-actions"
 import { ReassignStaff } from "@/components/appointments/reassign-staff"
+import { MoveAppointmentButton } from "@/components/appointments/move-appointment-button"
 
 const STATUS_TONES: Record<string, string> = {
   pending: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
@@ -186,7 +187,14 @@ export default async function AppointmentDetailPage({ params }: { params: Promis
             <CardHeader>
               <CardTitle className="text-base">Actions</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-2">
+              <MoveAppointmentButton
+                appointmentId={appt.id}
+                currentStartTime={appt.startTime}
+                currentStaffId={appt.staffId}
+                staff={appt.service.staffServices.map((ss) => ({ id: ss.staff.id, name: ss.staff.name }))}
+                disabled={appt.status === "cancelled"}
+              />
               <AppointmentActions appointmentId={appt.id} status={appt.status} />
             </CardContent>
           </Card>
