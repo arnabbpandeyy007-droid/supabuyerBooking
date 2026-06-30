@@ -78,3 +78,22 @@ Stage Summary:
 - 4 real bugs fixed (availability 404 on new appointment form, calendar truncation, past-slot 409 race condition, missing error display).
 - All flows now work end-to-end as verified with agent-browser.
 - ESLint clean, no console errors.
+
+---
+Task ID: 3
+Agent: main
+Task: Fix "redirected you too many times" error on preview URL.
+
+Work Log:
+- Reproduced the loop with curl: /dashboard → 301 → /dashboard/ → 308 → /dashboard → ... (10 redirects, hit max).
+- Root cause: The preview gateway (Caddy) forces trailing slashes ON (returns 301 from /dashboard to /dashboard/). Next.js with default config (trailingSlash: false) strips them (308 from /dashboard/ to /dashboard). They fight → infinite loop.
+- Fix: Set `trailingSlash: true` in next.config.ts so Next.js ALSO uses trailing slashes. Now both agree: /dashboard → 301 → /dashboard/ → 307 → /auth/signin/ → 200. Only 3 redirects, ends at 200.
+- Also added NEXTAUTH_SECRET to .env (was missing — NextAuth was using a hardcoded fallback which could cause session validation issues in production/preview environments).
+- Hit a syntax error during the edit (typo `= =` instead of `=`) which crashed the dev server. Fixed the typo and restarted the dev server manually (the .zscripts/dev.sh process had died).
+- Verified with curl: all public routes (/, /auth/signin, /auth/signup, /book/acme-beauty, /onboarding) return 200. All authed routes (/dashboard, /calendar, /appointments, /services, /staff, /customers, /reports, /audit-log, /settings) return 200 with session cookie. All API routes respond correctly (200/401/405 as appropriate).
+- Verified with agent-browser on the preview URL: signed in as owner@demo.com → redirected to /dashboard/ → "Welcome, Sarah" renders. Public booking flow: picked service → any staff → 24 slots loaded (POST /api/availability correctly 308-redirected to /api/availability/ and returned 200). POST redirects preserve body in modern browsers (308 spec).
+
+Stage Summary:
+- Redirect loop fixed. Preview URL now works end-to-end.
+- The fix is a one-line config change: `trailingSlash: true` in next.config.ts.
+- Also hardened NextAuth by adding NEXTAUTH_SECRET to .env.
