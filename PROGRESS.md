@@ -8,6 +8,21 @@
 - `done` — fully implemented (db + logic + UI + states + test)
 - `blocked` — waiting on external input (e.g. API keys)
 
+## Crash Log & Post-Mortems
+
+### 2026-06-30 — Production build crash on `/auth/signin` (useSearchParams Suspense)
+- **Symptom**: `bun run build` failed with `useSearchParams() should be wrapped in a suspense boundary at page "/auth/signin"`. Dev mode worked because Next.js bailed out to client-side rendering, but the production build (and any static prerender attempt) crashed.
+- **Root cause**: `src/app/auth/signin/page.tsx` called `useSearchParams()` directly in the page component (line 16). Next.js requires any component using `useSearchParams()` to be wrapped in a `<Suspense>` boundary so the static shell can prerender without the search params.
+- **Fix**: Split the signin page into a `SignInForm` component (which uses `useSearchParams`) and a default-export `SignInPage` wrapper that renders `<Suspense fallback={...}><SignInForm /></Suspense>`. Also removed a dead `useSearchParams` import from `src/components/calendar/calendar-view.tsx` that was imported but never called.
+- **Verification**: `bun run build` now succeeds cleanly (29/29 pages, 0 errors, 0 warnings). `bun run dev` boots clean. Browser load of `/auth/signin/`, signin flow, and `/dashboard/` all work end-to-end with no console errors.
+- **Lesson**: Always wrap `useSearchParams()` in Suspense. Run `bun run build` (not just dev) before declaring a phase done — dev mode hides this class of error.
+
+### 2026-06-30 — Redirect loop on preview URL (trailing-slash fight)
+- **Symptom**: `preview-*.space-z.ai redirected you too many times`.
+- **Root cause**: The preview gateway (Caddy) forces trailing slashes ON (`/dashboard` → 301 → `/dashboard/`), but Next.js with default config (`trailingSlash: false`) strips them (`/dashboard/` → 308 → `/dashboard`). They fought → infinite loop.
+- **Fix**: Set `trailingSlash: true` in `next.config.ts` so Next.js also uses trailing slashes. Now both agree.
+- **Lesson**: When deploying behind a gateway that rewrites URLs, align Next.js's `trailingSlash` setting with the gateway's behavior.
+
 ## Environment Adaptation
 
 The brief specified **Supabase + Postgres + RLS**. The sandbox provides **Prisma + SQLite + NextAuth**. To preserve the spirit of the brief:

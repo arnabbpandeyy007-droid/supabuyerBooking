@@ -97,3 +97,26 @@ Stage Summary:
 - Redirect loop fixed. Preview URL now works end-to-end.
 - The fix is a one-line config change: `trailingSlash: true` in next.config.ts.
 - Also hardened NextAuth by adding NEXTAUTH_SECRET to .env.
+
+---
+Task ID: 4
+Agent: main
+Task: Crash fix — app failed to load / production build crashed.
+
+Work Log:
+- Step 1 (Capture real error): Dev server was running and returning 200 on localhost, so the crash was only visible in production build. Ran `bun run build` and captured the exact error: `useSearchParams() should be wrapped in a suspense boundary at page "/auth/signin"`. Stack trace pointed to Next.js's static prerender of the signin page.
+- Step 2 (Env & deps): .env has DATABASE_URL and NEXTAUTH_SECRET — both present. No module-scope env reads that could crash on boot. node/bun versions match package.json expectations. Skipped the nuke-reinstall step because the error was clearly a code issue (Suspense), not a corrupted install.
+- Step 3 (Compile-time): Ran `bunx tsc --noEmit`. Found ~20 type errors but they're all `session.user.id` not existing on NextAuth's default Session type (harmless at runtime — we augment via jwt/session callbacks) and unrelated to the crash. next.config.ts has `typescript.ignoreBuildErrors: true` so these don't block the build. The ONLY error that blocks the build is the useSearchParams Suspense issue.
+- Step 4 (Root layout & providers): Checked AppProviders (SessionProvider + ThemeProvider + QueryClientProvider) — all fine, no crashes. The issue was in a leaf page, not the providers.
+- Root cause: `src/app/auth/signin/page.tsx` line 16 called `useSearchParams()` directly in the page component. Next.js requires this to be wrapped in `<Suspense>` so the static shell can prerender. Dev mode hides this by bailing to CSR; production build fails.
+- Fix: Split signin page into `SignInForm` (uses useSearchParams) + `SignInPage` wrapper that renders `<Suspense fallback={...}><SignInForm /></Suspense>`. Also removed a dead `useSearchParams` import from `src/components/calendar/calendar-view.tsx` (imported but never called after an earlier refactor).
+- Verification:
+  - `bun run build` → ✓ Compiled successfully in 12.2s, 29/29 pages generated, 0 errors, 0 warnings. `/auth/signin` now marked `○ (Static)`.
+  - `bun run dev` → ✓ boots clean, all routes return 200.
+  - Browser: signed in as owner@demo.com → redirected to /dashboard/ → "Welcome, Sarah" renders, no console errors.
+  - Public booking page /book/acme-beauty/ loads with services listed.
+
+Stage Summary:
+- Root cause found and fixed: useSearchParams() must be wrapped in Suspense for static prerendering.
+- Production build now succeeds. Dev server boots clean. Dashboard renders end-to-end.
+- Updated PROGRESS.md with a "Crash Log & Post-Mortems" section documenting this and the earlier trailing-slash redirect loop, so neither regresses silently.
