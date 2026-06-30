@@ -1,0 +1,53 @@
+# Worklog — SupaBuyer Bookings
+
+---
+Task ID: 0
+Agent: main
+Task: Initialize project, write PROGRESS.md, set up foundation.
+
+Work Log:
+- Loaded fullstack-dev skill, initialized Next.js 16 + Prisma + SQLite environment.
+- Reconciled environment constraint: brief specified Supabase+Postgres+RLS, sandbox provides Prisma+SQLite+NextAuth. Multi-tenancy will be enforced via a `withOrg()` data-access helper (SQLite equivalent of RLS).
+- Created PROGRESS.md with full phased roadmap.
+- Starting Phase 0: Prisma schema + auth + app shell.
+
+Stage Summary:
+- Environment ready (Next.js 16, Prisma, shadcn/ui, NextAuth, TanStack Query, recharts, react-hook-form, zod, next-themes all installed).
+- Phase 0 in progress.
+
+---
+Task ID: 1
+Agent: main
+Task: Build Phase 0 (Foundation) + Phase 1 (Core Booking MVP) end-to-end.
+
+Work Log:
+- Wrote Prisma schema with 26 models (organizations, memberships, roles, permissions, audit_logs, locations, services, staff_profiles, working_hours, customers, appointments, time_off, waitlist, recurrence_rules, payments, invoices, coupons, notification_templates/log, reviews, business_settings, integrations, api_keys, webhook_endpoints/events).
+- Pushed schema to SQLite (db:push).
+- Built `withOrg()` tenant helper (RLS-equivalent) — every tenant query auto-injects organizationId.
+- Built `requirePermission()` server helper — every protected route enforces role/permission.
+- NextAuth (credentials + Google OAuth stub), signup API with bcrypt.
+- Onboarding flow: create org + default location + default category + owner membership + business settings in one transaction.
+- App shell: responsive sidebar (mobile sheet + desktop aside), topbar with theme toggle (next-themes) and user menu (sign out, view public page).
+- Dashboard: 4 KPI tiles (today's bookings, upcoming, weekly revenue, no-show rate) + revenue area chart + upcoming appointments list.
+- Services: full CRUD with category, duration, buffers, price, color, active/online toggles. Inline activate/deactivate + delete with confirm.
+- Staff: full CRUD with assigned services, default working hours (Mon-Fri 9-17), location, color.
+- Customers: CRUD + search by name/email/phone + next-appointment preview.
+- Appointments: list with status filter, search, inline status actions (confirm/complete/no-show/cancel), detail page with notifications + actions.
+- New Appointment (staff-created): service → staff → date → slot picker → customer picker → status.
+- Calendar: Day/Week/Month views, all responsive, color-coded by service, click-through to appointment detail.
+- Availability engine: working hours − existing appointments (with buffers) − time-off, 15-min granularity, conflict-checked server-side on booking.
+- Public booking page (`/book/[slug]`): 5-step wizard (Service → Staff → Date/Time → Customer details → Confirm) with slot loading via TanStack Query, confirmation screen.
+- Audit Log: filterable by action/actor, CSV export.
+- Reports: 4 charts (revenue/bookings timeseries, status pie, by-service bar, by-staff revenue bar) + top services table.
+- Settings: business rules form (lead time, max advance, cancellation policy, buffers, deposit, brand color) with audit log.
+- Seed script: demo org "Acme Beauty Studio" with 2 locations, 3 categories, 7 services, 4 staff (with working hours), 12 customers, 69 appointments spread across -7 to +14 days.
+- Fixed hydration warning (browser extension attributes on <body>) via suppressHydrationWarning.
+- Fixed booking wizard bug: confirm button needed to actually trigger bookMutation (was advancing step without calling mutate). Fixed by separating step advance from mutation, and falling back to slot.staffId when "Any available" is picked.
+- ESLint clean. Agent-browser verified end-to-end: signup → signin → dashboard → calendar → public booking page → 5-step wizard → confirmed booking → booking appears in dashboard upcoming + calendar.
+
+Stage Summary:
+- Phase 0 + Phase 1 fully delivered. Definition-of-done met: an external visitor can book a real appointment end-to-end on the public page, and staff can see/manage it on the calendar and in the appointment list.
+- Demo login: owner@demo.com / password123
+- Public booking URL: /book/acme-beauty
+- Screenshots saved to /home/z/my-project/download/ (dashboard-light.png, dashboard-dark.png, reports.png, booking-page.png)
+- Next: Phase 2 (drag-and-drop reschedule, recurring, time-off approval, waitlist, walk-in) — data models already in schema, UI work remains.

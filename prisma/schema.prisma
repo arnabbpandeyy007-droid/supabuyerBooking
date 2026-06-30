@@ -1,0 +1,606 @@
+// SupaBuyer Bookings — Prisma schema
+// Multi-tenant appointment-booking SaaS.
+// Multi-tenancy is enforced at the application layer via `withOrg()` helper
+// (SQLite has no RLS — the helper is the security boundary).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// Foundation (Phase 0)
+// ============================================================
+
+model User {
+  id            String        @id @default(cuid())
+  email         String        @unique
+  name          String?
+  passwordHash  String?
+  image         String?
+  emailVerified DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  memberships   Membership[]
+  accounts      Account[]
+  sessions      Session[]
+  preferences   UserPreferences?
+  staffProfiles StaffProfile[]
+}
+
+model UserPreferences {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  theme           String   @default("system") // light | dark | system
+  activeOrgId     String?
+  calendarView    String   @default("week")   // day | week | month
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// NextAuth.js models
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Organization {
+  id              String        @id @default(cuid())
+  name            String
+  slug            String        @unique
+  logoUrl         String?
+  primaryColor    String        @default("#0f172a")
+  timezone        String        @default("UTC")
+  currency        String        @default("USD")
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  memberships     Membership[]
+  locations       Location[]
+  services        Service[]
+  categories      ServiceCategory[]
+  staffProfiles   StaffProfile[]
+  customers       Customer[]
+  appointments    Appointment[]
+  payments        Payment[]
+  invoices        Invoice[]
+  coupons         Coupon[]
+  notifications   NotificationLog[]
+  reviews         Review[]
+  auditLogs       AuditLog[]
+  notificationTemplates NotificationTemplate[]
+  workingHours    WorkingHours[]
+  timeOff         TimeOff[]
+  waitlist        WaitlistEntry[]
+  recurrenceRules AppointmentRecurrenceRule[]
+  integrations    Integration[]
+  apiKeys         ApiKey[]
+  webhookEndpoints WebhookEndpoint[]
+  settings        BusinessSettings?
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  name        String           @unique // owner | admin | staff
+  description String?
+  permissions RolePermission[]
+  memberships Membership[]
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  code        String           @unique // e.g. can_manage_billing, can_manage_staff
+  description String?
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model Membership {
+  id             String       @id @default(cuid())
+  userId         String
+  organizationId String
+  roleId         String
+  createdAt      DateTime     @default(now())
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  role           Role         @relation(fields: [roleId], references: [id])
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+}
+
+model AuditLog {
+  id             String       @id @default(cuid())
+  organizationId String
+  actorId        String?      // userId (null for system)
+  actorEmail     String?
+  action         String       // e.g. "appointment.cancel"
+  targetType     String?      // e.g. "appointment"
+  targetId       String?
+  beforeData     String?      // JSON
+  afterData      String?      // JSON
+  ipAddress      String?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([action])
+}
+
+// ============================================================
+// Phase 1 — Core Booking MVP
+// ============================================================
+
+model Location {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  address        String?
+  city           String?
+  phone          String?
+  timezone       String       @default("UTC")
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  staffProfiles  StaffProfile[]
+  appointments   Appointment[]
+  workingHours   WorkingHours[]
+
+  @@index([organizationId])
+}
+
+model ServiceCategory {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  description    String?
+  sortOrder      Int          @default(0)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  services       Service[]
+
+  @@index([organizationId])
+}
+
+model Service {
+  id             String           @id @default(cuid())
+  organizationId String
+  categoryId     String?
+  name           String
+  description    String?
+  durationMin    Int              @default(60)
+  bufferBeforeMin Int             @default(0)
+  bufferAfterMin  Int             @default(0)
+  price          Float            @default(0)
+  color          String           @default("#3b82f6")
+  isActive       Boolean          @default(true)
+  isOnline       Boolean          @default(true)
+  maxConcurrent  Int              @default(1)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  category       ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  staffServices  StaffService[]
+  appointments   Appointment[]
+  waitlist       WaitlistEntry[]
+
+  @@index([organizationId])
+  @@index([categoryId])
+}
+
+model StaffProfile {
+  id             String         @id @default(cuid())
+  organizationId String
+  userId         String?        // link to login user (null if staff has no login)
+  locationId     String?
+  name           String
+  email          String?
+  phone          String?
+  photoUrl       String?
+  bio            String?
+  color          String         @default("#10b981")
+  isActive       Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  location       Location?      @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  services       StaffService[]
+  workingHours   WorkingHours[]
+  timeOff        TimeOff[]
+  appointments   Appointment[]
+
+  @@index([organizationId])
+  @@index([userId])
+}
+
+model StaffService {
+  staffId      String
+  serviceId    String
+  staff        StaffProfile @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  service      Service      @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([staffId, serviceId])
+}
+
+model WorkingHours {
+  id             String       @id @default(cuid())
+  organizationId String
+  staffId        String?
+  locationId     String?
+  dayOfWeek      Int          // 0 = Sunday ... 6 = Saturday
+  startTime      String       // "09:00"
+  endTime        String       // "17:00"
+  isWorking      Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  staff          StaffProfile? @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  location       Location?    @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, staffId])
+  @@index([organizationId, locationId])
+}
+
+model Customer {
+  id             String       @id @default(cuid())
+  organizationId String
+  email          String
+  phone          String?
+  firstName      String
+  lastName       String
+  notes          String?
+  tags           String?      // comma-separated
+  marketingOptIn Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  appointments   Appointment[]
+  reviews        Review[]
+  waitlist       WaitlistEntry[]
+
+  @@unique([organizationId, email])
+  @@index([organizationId])
+}
+
+model Appointment {
+  id                String   @id @default(cuid())
+  organizationId    String
+  serviceId         String
+  staffId           String?
+  customerId        String
+  locationId        String?
+  startTime         DateTime
+  endTime           DateTime
+  status            String   @default("pending") // pending | confirmed | completed | cancelled | no_show
+  source            String   @default("online")  // online | walk_in | staff_created
+  recurrenceRuleId  String?
+  notes             String?
+  cancellationReason String?
+  price             Float    @default(0)
+  depositPaid       Float    @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  service           Service  @relation(fields: [serviceId], references: [id])
+  staff             StaffProfile? @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  customer          Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  location          Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  recurrenceRule    AppointmentRecurrenceRule? @relation(fields: [recurrenceRuleId], references: [id], onDelete: SetNull)
+  payments          Payment[]
+  reviews           Review[]
+  notifications     NotificationLog[]
+
+  @@index([organizationId, startTime])
+  @@index([organizationId, status])
+  @@index([staffId, startTime])
+  @@index([customerId])
+}
+
+// ============================================================
+// Phase 2 — Scheduling Power Features
+// ============================================================
+
+model TimeOff {
+  id             String       @id @default(cuid())
+  organizationId String
+  staffId        String
+  startDate      DateTime
+  endDate        DateTime
+  reason         String?
+  status         String       @default("approved") // pending | approved | rejected
+  requestedById  String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  staff          StaffProfile @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, staffId])
+}
+
+model WaitlistEntry {
+  id             String       @id @default(cuid())
+  organizationId String
+  customerId     String
+  serviceId      String
+  staffId        String?
+  desiredDate    DateTime
+  desiredTimeOfDay String?    // morning | afternoon | evening
+  status         String       @default("waiting") // waiting | notified | booked | cancelled
+  notifiedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer       Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  service        Service      @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status])
+}
+
+model AppointmentRecurrenceRule {
+  id             String       @id @default(cuid())
+  organizationId String
+  frequency      String       // daily | weekly | monthly
+  interval       Int          @default(1)
+  daysOfWeek     String?      // comma-separated for weekly
+  startDate      DateTime
+  endDate        DateTime?
+  count          Int?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  appointments   Appointment[]
+
+  @@index([organizationId])
+}
+
+// ============================================================
+// Phase 3 — Money & Communications
+// ============================================================
+
+model Payment {
+  id             String       @id @default(cuid())
+  organizationId String
+  appointmentId  String
+  amount         Float
+  currency       String       @default("USD")
+  status         String       @default("pending") // pending | succeeded | failed | refunded
+  provider       String       @default("stripe")
+  providerRef    String?
+  metadata       String?      // JSON
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  appointment    Appointment  @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([appointmentId])
+}
+
+model Invoice {
+  id             String       @id @default(cuid())
+  organizationId String
+  number         String
+  customerId     String?
+  status         String       @default("draft") // draft | sent | paid | void
+  subtotal       Float        @default(0)
+  tax            Float        @default(0)
+  total          Float        @default(0)
+  issueDate      DateTime     @default(now())
+  dueDate        DateTime?
+  pdfUrl         String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lineItems      InvoiceLineItem[]
+
+  @@index([organizationId])
+}
+
+model InvoiceLineItem {
+  id          String   @id @default(cuid())
+  invoiceId   String
+  description String
+  quantity    Int      @default(1)
+  unitPrice   Float
+  total       Float
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+}
+
+model Coupon {
+  id             String       @id @default(cuid())
+  organizationId String
+  code           String
+  type           String       // percentage | fixed
+  value          Float
+  maxUses        Int?
+  usedCount      Int          @default(0)
+  expiresAt      DateTime?
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, code])
+}
+
+model NotificationTemplate {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  type           String       // booking_confirmation | reminder | cancellation | review_request
+  channel        String       // email | sms | whatsapp
+  subject        String?
+  body           String
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  logs           NotificationLog[]
+}
+
+model NotificationLog {
+  id             String       @id @default(cuid())
+  organizationId String
+  templateId     String?
+  appointmentId  String?
+  customerId     String?
+  channel        String       // email | sms | whatsapp
+  to             String
+  subject        String?
+  body           String
+  status         String       @default("pending") // pending | sent | failed
+  error          String?
+  sentAt         DateTime?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  template       NotificationTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  appointment    Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+}
+
+model Review {
+  id             String       @id @default(cuid())
+  organizationId String
+  customerId     String
+  appointmentId  String?
+  rating         Int          // 1..5
+  comment        String?
+  isPublic       Boolean      @default(true)
+  response       String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer       Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  appointment    Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+}
+
+// ============================================================
+// Phase 4 — Business Settings
+// ============================================================
+
+model BusinessSettings {
+  id                     String       @id @default(cuid())
+  organizationId         String       @unique
+  bookingLeadTimeMin     Int          @default(0)
+  bookingMaxAdvanceDays  Int          @default(60)
+  cancellationPolicyHours Int         @default(24)
+  bufferBetweenApptsMin  Int          @default(0)
+  requireDeposit         Boolean      @default(false)
+  depositAmount          Float        @default(0)
+  depositType            String       @default("fixed") // fixed | percentage
+  allowCustomerCancel    Boolean      @default(true)
+  allowCustomerReschedule Boolean     @default(true)
+  reminderLeadHours      String       @default("24,2")  // comma-separated hours before
+  brandColor             String       @default("#0f172a")
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+  organization           Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+// ============================================================
+// Phase 5 — Integrations & API
+// ============================================================
+
+model Integration {
+  id             String       @id @default(cuid())
+  organizationId String
+  provider       String       // google_calendar | outlook | zoom | google_meet | stripe | twilio | resend
+  scope          String       @default("org") // org | staff
+  staffId        String?
+  accessToken    String?
+  refreshToken   String?
+  expiresAt      DateTime?
+  metadata       String?      // JSON
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, provider])
+}
+
+model ApiKey {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  hashedKey      String
+  lastUsedAt     DateTime?
+  expiresAt      DateTime?
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
+
+model WebhookEndpoint {
+  id             String       @id @default(cuid())
+  organizationId String
+  url            String
+  secret         String
+  events         String       // comma-separated event codes
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  events_log     WebhookEvent[]
+}
+
+model WebhookEvent {
+  id             String   @id @default(cuid())
+  endpointId     String
+  eventType      String
+  payload        String   // JSON
+  status         String   @default("pending") // pending | delivered | failed
+  attempts       Int      @default(0)
+  lastAttemptAt DateTime?
+  responseCode   Int?
+  createdAt      DateTime @default(now())
+  endpoint       WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([endpointId, status])
+}
