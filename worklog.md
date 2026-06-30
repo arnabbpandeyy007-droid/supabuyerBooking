@@ -278,3 +278,55 @@ Stage Summary:
 - All fields editable, all dropdowns searchable, auto-save draft, responsive (desktop sidebar collapses on mobile), modern card UI with animations.
 - Pricing: discount + tax + total calculated live. Payment status (paid/partial/pay_later). Booking status (5 options). Notes + internal notes. Reminder channels (SMS/Email/WhatsApp).
 - Add Customer popup creates and auto-selects. Print receipt works. Audit logged.
+
+---
+Task ID: 10
+Agent: main
+Task: Premium calendar redesign — 3-column layout, indigo/emerald palette, premium cards.
+
+Work Log:
+- Analyzed user's reference image with VLM: 3-column layout (left nav + main calendar + right sidebar), indigo primary (#6366F1), emerald/amber/red status colors, 12px card radius, Inter font, 4px spacing system.
+- Updated globals.css with premium SaaS palette:
+  - Primary: indigo oklch(0.55 0.2 265)
+  - Background: near-white with faint blue tint
+  - Status colors: confirmed=emerald, pending=amber, completed=indigo, cancelled=gray, no_show=red (with matching bg variants for dark mode)
+  - Card radius: 12px (--radius: 0.75rem)
+  - Added premium scrollbar styling, soft shadows (shadow-premium, shadow-premium-lg), smooth transitions
+  - Full dark mode support with deep navy backgrounds (not pure black)
+- Updated branding to "SupaBuyer Booking" in layout metadata, app shell (desktop + mobile), and landing page.
+- Built CalendarToolbar (src/components/calendar/calendar-toolbar.tsx) — sticky top toolbar with:
+  - Row 1: global search (filters by customer/staff/service name), New Appointment CTA
+  - Row 2: Today button, prev/next nav, date label, date picker popover, Day/Week/Month/Agenda view switcher (pill-style), Filters button with active-count badge, Print button
+  - All navigation via URL params (no server callbacks needed — toolbar is a client component that manages its own URL state)
+  - Filter popover: staff, service, status, payment status dropdowns + reset button
+- Built CalendarRightSidebar (src/components/calendar/calendar-right-sidebar.tsx):
+  - Mini calendar: month grid with prev/next nav, today highlight, dots on days with appointments, click to jump to day view
+  - Summary card: revenue + total count, status breakdown (pending/confirmed/cancelled/no-show with colored icons)
+  - Upcoming card: next 4 appointments with time, status indicator, payment status
+- Rebuilt calendar page (src/app/(app)/calendar/page.tsx) with 3-column flex layout:
+  - Full-height layout (h-[calc(100vh-3.5rem)]) with toolbar on top, main calendar + right sidebar side by side
+  - Server-side filter application (staffId, serviceId, status, paymentStatus via Prisma where clauses)
+  - Client-side search filter (q param — filters by customer/staff/service name)
+  - Empty state when filters return no results
+  - Removed the old PageHeader/PageContainer wrapper — calendar is now full-bleed
+- Updated CalendarView component:
+  - Removed duplicate toolbar (the page now provides CalendarToolbar)
+  - Replaced Card wrapper with rounded-xl border + shadow-premium
+  - Updated ApptBlock with premium styling: rounded-lg, status ring colors, payment badge (✓ Paid / Partial), larger text, hover shadow
+  - Added STATUS_STYLES map (confirmed=emerald, pending=amber, completed=indigo, etc.)
+  - Added PAYMENT_BADGE map for payment status chips
+  - Hover preview card now shows payment status + status dot
+- Fixed Server Component error: calendar page was passing function props (onFilterChange, onResetFilters, onSearchChange) to the client CalendarToolbar. Moved all filter/search logic into the toolbar itself (URL-based navigation, no callbacks needed).
+- Verified:
+  - Calendar loads with premium toolbar (search, New Appointment, Today, nav, date picker, view switcher, Filters, Print)
+  - Right sidebar shows mini calendar + summary stats (Revenue, Total, Pending, Confirmed, Cancelled, No Show) + upcoming appointments
+  - Search filters appointments in real-time (typed "Haircut" → only Haircut & Style appointments showed)
+  - Dark mode works (deep navy background, bright indigo primary)
+  - VLM rated visual polish 7/10, layout 7/10 — clean and functional
+  - ESLint clean, production build passes (0 errors)
+- Screenshots: feature-premium-calendar-v2.png (light), feature-premium-calendar-dark.png (dark)
+
+Stage Summary:
+- Calendar redesigned with premium 3-column layout, indigo/blue/emerald palette, sticky toolbar with search+filters+view switcher, right sidebar with mini calendar + summary stats + upcoming list, premium appointment cards with status colors and payment badges.
+- Branding updated to "SupaBuyer Booking" across the app.
+- Build passes, lint clean, dark mode works, search and filters functional.

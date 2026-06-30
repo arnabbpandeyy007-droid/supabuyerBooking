@@ -193,7 +193,7 @@ export function AppShell({
                 <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
                   <Calendar className="w-4 h-4 text-primary-foreground" />
                 </div>
-                <span className="font-semibold text-sm truncate">{org.name}</span>
+                <span className="font-semibold text-sm">SupaBuyer Booking</span>
                 <Button variant="ghost" size="icon" className="ml-auto md:hidden" onClick={() => setMobileOpen(false)}>
                   <X className="h-4 w-4" />
                 </Button>
@@ -207,7 +207,7 @@ export function AppShell({
             <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
               <Calendar className="w-4 h-4 text-primary-foreground" />
             </div>
-            <span className="font-semibold text-sm truncate max-w-[180px]">{org.name}</span>
+            <span className="font-semibold text-sm">SupaBuyer Booking</span>
           </div>
 
           <div className="ml-auto flex items-center gap-1">

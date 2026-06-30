@@ -35,13 +35,24 @@ type Appt = {
   customer: { firstName: string; lastName: string; email: string; phone: string | null }
   isFirstTime: boolean
   customerNoShowCount: number
+  paymentStatus?: string
+  total?: number
+  staffId?: string | null
 }
 
-const STATUS_DOT: Record<string, string> = {
-  pending: "ring-2 ring-amber-400",
-  confirmed: "",
-  completed: "opacity-70",
-  no_show: "ring-2 ring-red-400",
+// Status color classes — premium SaaS palette
+const STATUS_STYLES: Record<string, { bg: string; text: string; dot: string; ring: string }> = {
+  confirmed: { bg: "bg-emerald-500", text: "text-white", dot: "bg-emerald-500", ring: "ring-emerald-500/30" },
+  pending: { bg: "bg-amber-500", text: "text-white", dot: "bg-amber-500", ring: "ring-amber-500/30" },
+  completed: { bg: "bg-indigo-500", text: "text-white", dot: "bg-indigo-500", ring: "ring-indigo-500/30" },
+  cancelled: { bg: "bg-muted", text: "text-muted-foreground", dot: "bg-muted-foreground", ring: "ring-muted-foreground/20" },
+  no_show: { bg: "bg-red-500", text: "text-white", dot: "bg-red-500", ring: "ring-red-500/30" },
+}
+
+const PAYMENT_BADGE: Record<string, string> = {
+  paid: "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300",
+  partial: "bg-amber-500/20 text-amber-700 dark:text-amber-300",
+  pay_later: "bg-muted text-muted-foreground",
 }
 
 export function CalendarView({
@@ -139,38 +150,6 @@ export function CalendarView({
 
   return (
     <div className="space-y-3">
-      {/* Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2 justify-between">
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button variant="outline" size="sm" onClick={() => navigate("today")}>Today</Button>
-          <Button variant="ghost" size="icon" onClick={() => navigate("prev")}><ChevronLeft className="w-4 h-4" /></Button>
-          <Button variant="ghost" size="icon" onClick={() => navigate("next")}><ChevronRight className="w-4 h-4" /></Button>
-          <h2 className="text-lg font-semibold ml-1">{headerLabel}</h2>
-          {/* Jump to date */}
-          <div className="relative ml-2">
-            <CalendarIcon className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
-            <Input
-              type="date"
-              value={jumpDate}
-              onChange={(e) => handleJumpDate(e.target.value)}
-              className="h-8 w-[140px] pl-7 text-xs"
-              aria-label="Jump to date"
-            />
-          </div>
-        </div>
-        <div className="inline-flex rounded-md border overflow-hidden">
-          {(["day", "week", "month", "agenda"] as const).map((v) => (
-            <button
-              key={v}
-              onClick={() => changeView(v)}
-              className={cn("px-3 py-1.5 text-sm capitalize transition-colors", view === v ? "bg-primary text-primary-foreground" : "hover:bg-muted")}
-            >
-              {v}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {/* Legend + flags */}
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span className="text-muted-foreground font-medium">Legend:</span>
@@ -196,19 +175,19 @@ export function CalendarView({
         )}
       </div>
 
-      <Card>
-        <CardContent className="p-2 sm:p-4">
-          {view === "day" && <DayView cursor={cursor} apptsByDay={apptsByDay} />}
-          {view === "week" && <WeekView cursor={cursor} apptsByDay={apptsByDay} />}
-          {view === "month" && <MonthView cursor={cursor} apptsByDay={apptsByDay} onPickDay={(d) => { setView("day"); changeDate(d, "day") }} />}
-        </CardContent>
-      </Card>
+      <div className="rounded-xl border bg-card shadow-premium p-2 sm:p-4">
+        {view === "day" && <DayView cursor={cursor} apptsByDay={apptsByDay} />}
+        {view === "week" && <WeekView cursor={cursor} apptsByDay={apptsByDay} />}
+        {view === "month" && <MonthView cursor={cursor} apptsByDay={apptsByDay} onPickDay={(d) => { setView("day"); changeDate(d, "day") }} />}
+      </div>
     </div>
   )
 }
 
 function ApptBlock({ a, compact }: { a: Appt; compact?: boolean }) {
   const [hovered, setHovered] = useState(false)
+  const style = STATUS_STYLES[a.status] ?? STATUS_STYLES.confirmed
+
   return (
     <div
       className="relative"
@@ -218,19 +197,39 @@ function ApptBlock({ a, compact }: { a: Appt; compact?: boolean }) {
       <Link
         href={`/appointments/${a.id}`}
         className={cn(
-          "block rounded text-[11px] px-1.5 py-0.5 hover:opacity-90 transition-opacity text-white whitespace-nowrap overflow-hidden text-ellipsis",
-          STATUS_DOT[a.status],
+          "block rounded-lg text-[11px] px-2 py-1 transition-premium hover:shadow-premium-lg ring-1",
+          style.text,
+          style.ring,
+          compact ? "whitespace-nowrap overflow-hidden text-ellipsis" : "",
         )}
         style={{ background: a.service.color }}
       >
-        <span className="font-medium">{format(a.startTime, "h:mm")} </span>
-        {compact ? a.customer.firstName : a.service.name}
-        {a.isFirstTime && <span className="ml-1" title="First-time customer">✨</span>}
-        {a.customerNoShowCount > 0 && <span className="ml-1" title={`${a.customerNoShowCount} past no-show(s)`}>⚠</span>}
+        <div className="flex items-center gap-1">
+          <span className="font-semibold">{format(a.startTime, "h:mm")}</span>
+          {!compact && <span className="opacity-80">{format(a.startTime, "a")}</span>}
+        </div>
+        <div className="font-medium truncate">
+          {compact ? a.customer.firstName : a.service.name}
+        </div>
+        {!compact && (
+          <div className="text-[10px] opacity-90 truncate">
+            {a.customer.firstName} {a.customer.lastName}
+          </div>
+        )}
+        {/* Payment badge */}
+        {a.paymentStatus && a.paymentStatus !== "pay_later" && !compact && (
+          <span className={cn("inline-block mt-0.5 px-1 py-0 rounded text-[9px] font-medium", PAYMENT_BADGE[a.paymentStatus])}>
+            {a.paymentStatus === "paid" ? "✓ Paid" : "Partial"}
+          </span>
+        )}
+        {a.isFirstTime && <span className="absolute top-0.5 right-1 text-[9px]">✨</span>}
       </Link>
       {hovered && (
-        <div className="absolute z-20 left-0 top-full mt-1 w-56 bg-popover border rounded-lg shadow-lg p-3 text-xs text-popover-foreground">
-          <div className="font-medium text-sm mb-1">{a.service.name}</div>
+        <div className="absolute z-20 left-0 top-full mt-1 w-60 bg-popover border rounded-xl shadow-premium-lg p-3 text-xs text-popover-foreground">
+          <div className="flex items-start justify-between gap-2 mb-2">
+            <div className="font-semibold text-sm">{a.service.name}</div>
+            <span className={cn("w-2 h-2 rounded-full shrink-0 mt-1", style.dot)} />
+          </div>
           <div className="text-muted-foreground mb-2">
             {format(a.startTime, "EEE, MMM d · h:mm a")} – {format(a.endTime, "h:mm a")}
           </div>
@@ -249,6 +248,12 @@ function ApptBlock({ a, compact }: { a: Appt; compact?: boolean }) {
               <span className="text-muted-foreground">Status</span>
               <span className="font-medium text-right capitalize">{a.status.replace("_", " ")}</span>
             </div>
+            {a.paymentStatus && (
+              <div className="flex justify-between gap-2">
+                <span className="text-muted-foreground">Payment</span>
+                <span className="font-medium text-right capitalize">{a.paymentStatus.replace("_", " ")}</span>
+              </div>
+            )}
             <div className="flex justify-between gap-2">
               <span className="text-muted-foreground">Customer type</span>
               <span className="font-medium text-right">

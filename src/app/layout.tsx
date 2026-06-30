@@ -15,8 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SupaBuyer Bookings — Appointment SaaS",
-  description: "Multi-tenant appointment-booking platform for service businesses.",
+  title: "SupaBuyer Booking — Premium Appointment SaaS",
+  description: "Enterprise-grade appointment booking platform for salons, clinics, consultants, and service businesses.",
 };
 
 export default function RootLayout({
