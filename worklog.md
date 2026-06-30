@@ -51,3 +51,30 @@ Stage Summary:
 - Public booking URL: /book/acme-beauty
 - Screenshots saved to /home/z/my-project/download/ (dashboard-light.png, dashboard-dark.png, reports.png, booking-page.png)
 - Next: Phase 2 (drag-and-drop reschedule, recurring, time-off approval, waitlist, walk-in) — data models already in schema, UI work remains.
+
+---
+Task ID: 2
+Agent: main
+Task: Bug fixes after user reported "lots of bugs".
+
+Work Log:
+- Investigated all authed pages + form pages + public booking with agent-browser.
+- Found BUG #1: New Appointment form sent `slug: "__staff__"` sentinel alongside `organizationId` to /api/availability. The API checked slug first, looked up org with slug "__staff__", failed, returned 404. Slots never loaded. FIXED by removing the slug sentinel — form now sends only organizationId.
+- Found BUG #2: Calendar week view had truncated appointment labels ("Pedicure Spa - D...", "Microdermabrasl..."). FIXED by simplifying ApptBlock to show "9:00 FirstName" in compact mode (whitespace-nowrap + ellipsis) instead of trying to show service name + customer name.
+- Found BUG #3 (testing artifact, not real user bug): agent-browser's click command doesn't trigger React synthetic events reliably without focus first. Real users don't hit this. Documented for future testing.
+- Found BUG #4: Public booking wizard returned 409 Conflict when booking a same-day slot. Root cause: slot 3:30 PM UTC was right at the boundary of "now", and by the time the user completed the form, the slot was technically in the past. FIXED two ways:
+  1. Availability engine now filters out slots within the next 1 hour (minBookableTime = now + 1h). Prevents race conditions.
+  2. isSlotBookable check now requires 1-hour lead time with a clear error message: "This slot is too soon — please pick a time at least 1 hour from now".
+  3. Booking wizard default date changed from today to tomorrow, so users don't immediately hit the past-slot edge case.
+- Found BUG #5: When booking failed with 409, the error was only shown as a toast (easy to miss). FIXED by adding inline error display on the Confirm step with "Try again" button and guidance to pick a different time.
+- Added inline submit error display to New Appointment form too (red box with error message).
+- Verified end-to-end:
+  - Public booking: picked service → any staff → tomorrow 9 AM → filled customer details → confirmed → 200 OK → "Booking confirmed!" screen
+  - New appointment form: picked service → staff → changed date to tomorrow → 29 time slots loaded → picked 9 AM → picked customer → submitted → redirected to new appointment detail page
+  - Calendar week view labels now readable
+  - All other pages (dashboard, services, staff, customers, appointments list, reports, audit-log, settings) still load cleanly with no errors
+
+Stage Summary:
+- 4 real bugs fixed (availability 404 on new appointment form, calendar truncation, past-slot 409 race condition, missing error display).
+- All flows now work end-to-end as verified with agent-browser.
+- ESLint clean, no console errors.

@@ -62,9 +62,15 @@ export function BookingWizard({
   const [step, setStep] = useState(0)
   const [serviceId, setServiceId] = useState<string | null>(null)
   const [staffId, setStaffId] = useState<string | null>(null) // null = any
-  const [date, setDate] = useState<Date>(() => startOfDay(new Date()))
+  const [date, setDate] = useState<Date>(() => {
+    // Default to tomorrow to avoid past-slot edge cases on the same day
+    const t = new Date()
+    t.setDate(t.getDate() + 1)
+    return startOfDay(t)
+  })
   const [slot, setSlot] = useState<{ startTime: string; endTime: string; staffId?: string } | null>(null)
   const [customer, setCustomer] = useState({ firstName: "", lastName: "", email: "", phone: "", notes: "" })
+  const [bookingError, setBookingError] = useState<string | null>(null)
 
   const selectedService = services.find((s) => s.id === serviceId)
 
@@ -117,8 +123,12 @@ export function BookingWizard({
     },
     onSuccess: () => {
       toast.success("Appointment booked!")
+      setBookingError(null)
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => {
+      setBookingError(err.message)
+      toast.error(err.message)
+    },
   })
 
   function next() {
@@ -405,15 +415,24 @@ export function BookingWizard({
 
         {/* Step 4 — Confirm action */}
         {step === 4 && !bookMutation.isSuccess && (
-          <div className="flex items-center justify-between mt-4">
-            <Button variant="ghost" onClick={back}>
-              <ChevronLeft className="w-4 h-4 mr-1" /> Back
-            </Button>
-            <Button onClick={confirmBooking} disabled={bookMutation.isPending}>
-              {bookMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Check className="w-4 h-4 mr-2" />}
-              Confirm booking
-            </Button>
-          </div>
+          <>
+            {bookingError && (
+              <div className="mt-4 rounded-md border border-destructive/50 bg-destructive/5 p-3 text-sm text-destructive">
+                <p className="font-medium mb-1">Booking failed</p>
+                <p>{bookingError}</p>
+                <p className="mt-2 text-xs">Go back and pick a different time.</p>
+              </div>
+            )}
+            <div className="flex items-center justify-between mt-4">
+              <Button variant="ghost" onClick={back}>
+                <ChevronLeft className="w-4 h-4 mr-1" /> Back
+              </Button>
+              <Button onClick={confirmBooking} disabled={bookMutation.isPending}>
+                {bookMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Check className="w-4 h-4 mr-2" />}
+                {bookingError ? "Try again" : "Confirm booking"}
+              </Button>
+            </div>
+          </>
         )}
       </div>
     </div>

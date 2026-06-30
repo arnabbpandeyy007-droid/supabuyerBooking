@@ -50,6 +50,7 @@ export function NewAppointmentForm({
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
   const availableStaff = staff.filter((s) => !form.serviceId || s.services.some((x) => x.serviceId === form.serviceId))
 
@@ -62,7 +63,6 @@ export function NewAppointmentForm({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          slug: "__staff__", // sentinel; backend will detect this and use orgId directly
           organizationId,
           serviceId: form.serviceId,
           staffId: form.staffId,
@@ -77,6 +77,7 @@ export function NewAppointmentForm({
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
+    setSubmitError(null)
     const parsed = schema.safeParse(form)
     if (!parsed.success) {
       const errs: Record<string, string> = {}
@@ -102,8 +103,10 @@ export function NewAppointmentForm({
     })
     setLoading(false)
     if (!res.ok) {
-      const data = await res.json()
-      toast.error(data.error ?? "Failed to create appointment")
+      const data = await res.json().catch(() => ({}))
+      const msg = data.error ?? "Failed to create appointment"
+      setSubmitError(msg)
+      toast.error(msg)
       return
     }
     const data = await res.json()
@@ -182,6 +185,12 @@ export function NewAppointmentForm({
           <Textarea id="notes" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
         </div>
       </div>
+
+      {submitError && (
+        <div className="rounded-md border border-destructive/50 bg-destructive/5 p-3 text-sm text-destructive">
+          {submitError}
+        </div>
+      )}
 
       <div className="flex gap-2 pt-2">
         <Button type="submit" disabled={loading}>

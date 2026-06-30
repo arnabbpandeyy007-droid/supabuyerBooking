@@ -138,13 +138,12 @@ function ApptBlock({ a, compact }: { a: Appt; compact?: boolean }) {
   return (
     <Link
       href={`/appointments/${a.id}`}
-      className="block rounded text-[11px] px-1.5 py-0.5 truncate hover:opacity-80 transition-opacity text-white"
+      className="block rounded text-[11px] px-1.5 py-0.5 hover:opacity-80 transition-opacity text-white whitespace-nowrap overflow-hidden text-ellipsis"
       style={{ background: a.service.color }}
       title={`${a.service.name} · ${a.customer.firstName} ${a.customer.lastName} · ${format(a.startTime, "h:mm a")}`}
     >
-      {!compact && <span className="font-medium">{format(a.startTime, "h:mm a")} </span>}
-      {a.service.name}
-      {compact && ` · ${a.customer.firstName}`}
+      <span className="font-medium">{format(a.startTime, "h:mm")} </span>
+      {compact ? a.customer.firstName : a.service.name}
     </Link>
   )
 }

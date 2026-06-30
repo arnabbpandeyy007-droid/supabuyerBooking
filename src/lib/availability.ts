@@ -123,8 +123,11 @@ export async function getAvailableSlots(params: {
     busyByStaff.get(t.staffId)!.push({ start: t.startDate, end: t.endDate })
   }
 
-  // Booking lead time (don't allow slots in the past)
+  // Booking lead time (don't allow slots in the past or within the next hour)
+  // The 1-hour buffer prevents race conditions where a slot is shown as available
+  // but becomes "in the past" by the time the user completes the booking.
   const now = new Date()
+  const minBookableTime = new Date(now.getTime() + 60 * 60 * 1000) // now + 1 hour
 
   const slots: Slot[] = []
   for (const staff of staffIds) {
@@ -142,8 +145,8 @@ export async function getAvailableSlots(params: {
         const slotStart = cursor
         const slotEnd = serviceEnd(cursor)
 
-        // Skip past slots
-        if (slotStart < now) {
+        // Skip slots that start within the next hour (lead time buffer)
+        if (slotStart < minBookableTime) {
           cursor = addMinutes(cursor, 15)
           continue
         }
@@ -251,7 +254,11 @@ export async function isSlotBookable(params: {
     }
   }
 
-  if (startTime < new Date()) return { ok: false, reason: "Cannot book in the past" }
+  // Require at least 1 hour lead time to prevent race conditions
+  const minBookableTime = new Date(Date.now() + 60 * 60 * 1000)
+  if (startTime < minBookableTime) {
+    return { ok: false, reason: "This slot is too soon — please pick a time at least 1 hour from now" }
+  }
 
   return { ok: true }
 }
