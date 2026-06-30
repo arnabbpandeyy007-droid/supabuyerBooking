@@ -107,6 +107,7 @@ model Organization {
   integrations    Integration[]
   apiKeys         ApiKey[]
   webhookEndpoints WebhookEndpoint[]
+  blackoutDates   BlackoutDate[]
   settings        BusinessSettings?
 }
 
@@ -164,6 +165,22 @@ model AuditLog {
 
   @@index([organizationId, createdAt])
   @@index([action])
+}
+
+model BlackoutDate {
+  id             String       @id @default(cuid())
+  organizationId String
+  locationId     String?      // null = all locations
+  title          String       // e.g. "Memorial Day", "Annual Staff Training"
+  description    String?
+  startDate      DateTime     // inclusive, start of day
+  endDate        DateTime     // inclusive, end of day
+  isRecurring    Boolean      @default(false) // annual recurrence (same month/day)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, startDate])
 }
 
 // ============================================================

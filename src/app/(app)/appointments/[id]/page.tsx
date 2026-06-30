@@ -7,8 +7,9 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { format } from "date-fns"
-import { ArrowLeft, Calendar, Clock, User, Mail, Phone, DollarSign, FileText } from "lucide-react"
+import { ArrowLeft, Calendar, Clock, User, Mail, Phone, DollarSign, FileText, UserX, Sparkles, Repeat } from "lucide-react"
 import { AppointmentActions } from "@/components/appointments/appointment-actions"
+import { ReassignStaff } from "@/components/appointments/reassign-staff"
 
 const STATUS_TONES: Record<string, string> = {
   pending: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
@@ -29,7 +30,7 @@ export default async function AppointmentDetailPage({ params }: { params: Promis
   const appt = await db.appointment.findFirst({
     where: { id, organizationId: org.id },
     include: {
-      service: true,
+      service: { include: { staffServices: { include: { staff: true } } } },
       staff: true,
       customer: true,
       location: true,
@@ -39,6 +40,22 @@ export default async function AppointmentDetailPage({ params }: { params: Promis
     },
   })
   if (!appt) notFound()
+
+  // Fetch customer history for no-show flag + first-time indicator
+  const customerHistory = await db.appointment.findMany({
+    where: {
+      organizationId: org.id,
+      customerId: appt.customerId,
+      id: { not: appt.id },
+    },
+    select: { id: true, status: true, startTime: true, serviceId: true },
+    orderBy: { startTime: "desc" },
+    take: 10,
+  })
+  const priorCount = customerHistory.length
+  const noShowCount = customerHistory.filter((a) => a.status === "no_show").length
+  const completedCount = customerHistory.filter((a) => a.status === "completed").length
+  const isFirstTime = priorCount === 0
 
   return (
     <PageContainer>
@@ -110,14 +127,60 @@ export default async function AppointmentDetailPage({ params }: { params: Promis
               <CardTitle className="text-base">Customer</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
-              <p className="font-medium">{appt.customer.firstName} {appt.customer.lastName}</p>
+              <div className="flex items-center justify-between">
+                <p className="font-medium">{appt.customer.firstName} {appt.customer.lastName}</p>
+                {isFirstTime ? (
+                  <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-[10px]">
+                    <Sparkles className="w-3 h-3 mr-1" />First-time
+                  </Badge>
+                ) : (
+                  <Badge variant="outline" className="text-[10px]">Returning · {priorCount} prior</Badge>
+                )}
+              </div>
               <Row icon={Mail} label="Email">{appt.customer.email}</Row>
               {appt.customer.phone && <Row icon={Phone} label="Phone">{appt.customer.phone}</Row>}
+              {noShowCount > 0 && (
+                <div className="mt-2 p-2 rounded-md bg-red-500/5 border border-red-500/20">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-red-700 dark:text-red-400">
+                    <UserX className="w-3.5 h-3.5" />
+                    {noShowCount} no-show{noShowCount === 1 ? "" : "s"} in history
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">Consider reminder calls or deposit requirement.</p>
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-2 mt-2 text-xs">
+                <div className="text-center p-2 rounded bg-muted/40">
+                  <div className="font-semibold text-sm">{completedCount}</div>
+                  <div className="text-muted-foreground">completed</div>
+                </div>
+                <div className="text-center p-2 rounded bg-muted/40">
+                  <div className="font-semibold text-sm">{priorCount}</div>
+                  <div className="text-muted-foreground">total prior</div>
+                </div>
+              </div>
               <Button variant="outline" size="sm" className="w-full mt-3" asChild>
-                <Link href={`/customers`}>View customer</Link>
+                <Link href={`/appointments/new?customer=${appt.customerId}&service=${appt.serviceId}`}>
+                  <Repeat className="w-3.5 h-3.5 mr-1" />Rebook this customer
+                </Link>
               </Button>
             </CardContent>
           </Card>
+
+          {appt.status !== "cancelled" && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Reassign staff</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ReassignStaff
+                  appointmentId={appt.id}
+                  currentStaffId={appt.staffId}
+                  staff={appt.service.staffServices.map((ss) => ({ id: ss.staff.id, name: ss.staff.name }))}
+                  serviceName={appt.service.name}
+                />
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardHeader>

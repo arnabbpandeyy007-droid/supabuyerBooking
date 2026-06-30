@@ -141,3 +141,36 @@ Stage Summary:
 - Session cookie now uses SameSite=None+Secure so it survives in the preview iframe.
 - Login → dashboard flow works end-to-end.
 - This was the real blocker preventing the user from accessing the app after login.
+
+---
+Task ID: 6
+Agent: main
+Task: Build batch 1 of additional scheduling/calendar features (8 features).
+
+Work Log:
+- Added BlackoutDate model to Prisma schema (organizationId, locationId, title, startDate, endDate, isRecurring). Pushed to DB.
+- Updated availability engine (getAvailableSlots + isSlotBookable) to check blackout dates — if a day falls within a blackout, no slots are returned and bookings are rejected with "Business closed: {title}".
+- Built /api/blackout-dates (POST + GET) and /api/blackout-dates/[id] (DELETE) with audit logging.
+- Built /settings/blackout-dates admin page with add-form (title, date range, optional location, recurring flag) and list with delete confirmations. Added a "Blackout dates" summary card on the main /settings page showing upcoming closures.
+- Calendar legend: added a row of colored chips below the calendar toolbar showing each service's color. Also shows "First-time" and "No-show history" flag chips when relevant appointments are in view.
+- Jump-to-date: added a native date input next to the Today/prev/next nav buttons. Selecting a date jumps the calendar to that date.
+- Hover preview card: on calendar appointment blocks (week + day views), hovering shows a popover with service name, date/time, customer name, staff, status, customer type (first-time/returning), and no-show history. Click-through to detail page.
+- First-time vs returning customer: calendar page now queries prior appointments for each customer in view, computes isFirstTime (no prior appts) and customerNoShowCount. Shown as ✨ (first-time) and ⚠ (no-show history) icons on calendar blocks.
+- Appointment detail page: added customer history section (first-time badge, prior count, completed count, no-show warning box with count) and a "Rebook this customer" button that links to /appointments/new with customer + service pre-selected.
+- Staff-to-staff reassignment: built /api/appointments/[id]/reassign (POST) — validates new staff is active, trained for the service, and available at the time (no conflicts). Added ReassignStaff client component with dropdown of eligible staff (filtered to those trained for the service, excluding current). Audit logged as "appointment.reassign" with before/after staff names.
+- Printable daily schedule: built /schedule-print page — clean print-friendly layout with org header, summary stats (total appts, staff working, expected revenue), per-staff tables (time, customer, service, duration, price, status). Print button uses window.print(). Added "Print day" link on calendar page header.
+- Fixed CSS build error: manual @media print rule with escaped backslash (.print\\:hidden) was double-escaped by Tailwind v4's PostCSS processor, causing a parse error that crashed the whole app. Removed the manual CSS — Tailwind's built-in print: variant handles print:hidden, print:p-0, etc. automatically.
+- Fixed Server Component error: /schedule-print had onClick={() => window.print()} on a Button in a Server Component. Extracted to a PrintButton client component.
+- Fixed Prisma client cache: after adding BlackoutDate model and running db:push + db:generate, the running dev server still had the old Prisma client cached (db.blackoutDate was undefined). Had to fully restart the dev server (kill next-server + restart .zscripts/dev.sh).
+- Browser-verified all features:
+  - Blackout dates page loads, created "Independence Day" on Jul 4, confirmed 0 slots available on Jul 4 vs 29 slots on Jul 3.
+  - Calendar shows legend (Pedicure Spa, Color & Highlights, Haircut & Style), ✨ first-time flags, ⚠ no-show flags, jump-to-date input, "Print day" button.
+  - Appointment detail shows "Returning · X prior" badge, completed/total stats, "Rebook this customer" button, "Reassign staff" card.
+  - Reassignment: opened Beard Trim appointment, dropdown showed eligible staff (Marcus Chen, David Kim — trained for Beard Trim, excluding current), selected Marcus Chen, clicked Reassign → "Reassigned to Marcus Chen" toast, staff updated on page.
+  - Print schedule page loads with summary stats + per-staff tables.
+- ESLint clean.
+
+Stage Summary:
+- 8 features delivered: blackout dates (schema + API + admin UI + availability integration), calendar legend, hover preview, jump-to-date, first-time/returning flag, no-show history + rebook, staff reassignment, printable schedule.
+- All verified working in browser.
+- Remaining features from the user's list for next batch: temporary slot hold, intake forms, deposit-on-hold, self-service reschedule/cancel link, embeddable widget, multi-timezone, multi-staff agenda view, resource scheduling, group/class bookings, multi-service sessions, travel-time buffers, iCal feed, last-minute deals.

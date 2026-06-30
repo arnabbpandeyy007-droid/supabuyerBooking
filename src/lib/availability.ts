@@ -65,6 +65,17 @@ export async function getAvailableSlots(params: {
   const dayStart = startOfDay(date)
   const dayEnd = addDays(dayStart, 1)
 
+  // Check for business-level blackout dates (holidays, closures).
+  // If the requested day falls within a blackout, return no slots.
+  const blackout = await db.blackoutDate.findFirst({
+    where: {
+      organizationId,
+      startDate: { lt: dayEnd },
+      endDate: { gt: dayStart },
+    },
+  })
+  if (blackout) return []
+
   // Pull all working hours for the candidate staff for this weekday
   const weekday = dayStart.getDay()
   const workingHours = await db.workingHours.findMany({
@@ -205,6 +216,16 @@ export async function isSlotBookable(params: {
 
   const link = await db.staffService.findUnique({ where: { staffId_serviceId: { staffId, serviceId } } })
   if (!link) return { ok: false, reason: "Staff cannot deliver this service" }
+
+  // Check for business-level blackout dates
+  const blackout = await db.blackoutDate.findFirst({
+    where: {
+      organizationId,
+      startDate: { lt: endTime },
+      endDate: { gt: startTime },
+    },
+  })
+  if (blackout) return { ok: false, reason: `Business closed: ${blackout.title}` }
 
   const weekday = startTime.getDay()
   const wh = await db.workingHours.findMany({

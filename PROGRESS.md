@@ -65,6 +65,17 @@ The brief specified **Supabase + Postgres + RLS**. The sandbox provides **Prisma
 - [done] Audit Log viewer (filterable, CSV export)
 - [done] Business Settings (booking rules, cancellation policy, buffer times, brand color)
 
+### Batch 1 — Additional Scheduling/Calendar Features
+- [done] Blackout dates (business-level closures — holidays, training days) — schema + API + admin UI + availability engine integration
+- [done] Calendar legend (color-coding key by service)
+- [done] Hover preview card on calendar appointments (customer, staff, status, history)
+- [done] Jump-to-date picker on calendar toolbar
+- [done] First-time vs returning customer flag (✨ on calendar + detail page)
+- [done] No-show history flag (⚠ on calendar + warning box on detail page)
+- [done] One-click rebook from appointment detail
+- [done] Staff-to-staff reassignment (with service-training + availability checks, audit logged)
+- [done] Printable daily schedule (per-staff tables, summary stats, print-friendly layout)
+
 ### Phase 2 — Scheduling Power Features
 - [done] Data model: time_off, waitlist_entries, appointment_recurrence_rules
 - [todo] Drag-and-drop rescheduling (with conflict detection)
