@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>SupaBuyer | Booking Calendar</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "surface-tint": "#4d44e3",
+                        "on-primary-fixed": "#0f0069",
+                        "inverse-primary": "#c3c0ff",
+                        "surface-container-highest": "#e1e3e4",
+                        "tertiary-container": "#a44100",
+                        "inverse-on-surface": "#f0f1f2",
+                        "on-error-container": "#93000a",
+                        "on-secondary": "#ffffff",
+                        "surface-container": "#edeeef",
+                        "on-secondary-fixed": "#141b2b",
+                        "background": "#f8f9fa",
+                        "on-tertiary-container": "#ffd2be",
+                        "tertiary": "#7e3000",
+                        "surface": "#f8f9fa",
+                        "on-tertiary": "#ffffff",
+                        "tertiary-fixed": "#ffdbcc",
+                        "on-surface-variant": "#464555",
+                        "surface-dim": "#d9dadb",
+                        "on-primary": "#ffffff",
+                        "on-primary-container": "#dad7ff",
+                        "on-secondary-fixed-variant": "#404758",
+                        "secondary": "#575e70",
+                        "primary": "#3525cd",
+                        "primary-container": "#4f46e5",
+                        "secondary-fixed": "#dce2f7",
+                        "tertiary-fixed-dim": "#ffb695",
+                        "surface-container-low": "#f3f4f5",
+                        "inverse-surface": "#2e3132",
+                        "surface-variant": "#e1e3e4",
+                        "on-secondary-container": "#5c6274",
+                        "on-surface": "#191c1d",
+                        "surface-bright": "#f8f9fa",
+                        "outline-variant": "#c7c4d8",
+                        "primary-fixed": "#e2dfff",
+                        "on-tertiary-fixed": "#351000",
+                        "on-background": "#191c1d",
+                        "surface-container-high": "#e7e8e9",
+                        "primary-fixed-dim": "#c3c0ff",
+                        "secondary-fixed-dim": "#c0c6db",
+                        "secondary-container": "#d9dff5",
+                        "error-container": "#ffdad6",
+                        "on-primary-fixed-variant": "#3323cc",
+                        "outline": "#777587",
+                        "on-tertiary-fixed-variant": "#7b2f00",
+                        "surface-container-lowest": "#ffffff",
+                        "on-error": "#ffffff",
+                        "error": "#ba1a1a"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "gutter": "24px",
+                        "md": "16px",
+                        "base": "4px",
+                        "xs": "4px",
+                        "xl": "32px",
+                        "margin-desktop": "40px",
+                        "lg": "24px",
+                        "sm": "8px",
+                        "margin-mobile": "16px"
+                    },
+                    "fontFamily": {
+                        "body-lg": ["Inter"],
+                        "button": ["Inter"],
+                        "body-md": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "label-md": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "headline-lg-mobile": ["Inter"]
+                    },
+                    "fontSize": {
+                        "body-lg": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                        "button": ["14px", {"lineHeight": "20px", "fontWeight": "500"}],
+                        "body-md": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                        "headline-lg": ["30px", {"lineHeight": "38px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                        "label-md": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600"}],
+                        "headline-md": ["20px", {"lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                        "headline-lg-mobile": ["24px", {"lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "700"}]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8f9fa; }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .skeleton-shimmer {
+            background: linear-gradient(90deg, #f0f1f2 25%, #e1e3e4 50%, #f0f1f2 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        .bento-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            grid-template-rows: repeat(5, minmax(120px, 1fr));
+            gap: 1px;
+            background-color: #e1e3e4;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+    </style>
+</head>
+<body class="text-on-surface">
+<!-- TopNavBar -->
+<header class="bg-surface-container-lowest dark:bg-inverse-surface border-b border-surface-variant dark:border-outline-variant shadow-sm fixed top-0 left-0 w-full z-50 flex justify-between items-center w-full px-margin-desktop h-16">
+<div class="flex items-center gap-8">
+<span class="font-headline-md text-headline-md font-bold text-primary dark:text-inverse-primary">SupaBuyer</span>
+<nav class="hidden md:flex gap-6 h-full items-center">
+<a class="font-body-md text-body-md text-on-surface-variant hover:bg-surface-container transition-colors px-3 py-2 rounded-md" href="#">Marketplace</a>
+<a class="font-body-md text-body-md text-primary dark:text-inverse-primary font-bold border-b-2 border-primary h-full flex items-center px-3" href="#">Calendar</a>
+<a class="font-body-md text-body-md text-on-surface-variant hover:bg-surface-container transition-colors px-3 py-2 rounded-md" href="#">Orders</a>
+</nav>
+</div>
+<div class="flex items-center gap-4">
+<div class="bg-surface-container flex items-center px-3 py-1.5 rounded-full border border-outline-variant">
+<span class="material-symbols-outlined text-outline mr-2 text-[20px]">search</span>
+<input class="bg-transparent border-none focus:ring-0 text-body-md w-48" placeholder="Search appointments..." type="text"/>
+</div>
+<button class="material-symbols-outlined text-on-surface-variant hover:bg-surface-container p-2 rounded-full transition-colors">notifications</button>
+<button class="material-symbols-outlined text-on-surface-variant hover:bg-surface-container p-2 rounded-full transition-colors">help</button>
+<div class="w-8 h-8 rounded-full bg-primary-container flex items-center justify-center text-on-primary-container font-bold text-[12px] cursor-pointer active:opacity-80">
+                JD
+            </div>
+</div>
+</header>
+<!-- SideNavBar (Hidden on Mobile) -->
+<aside class="fixed left-0 top-16 bottom-0 w-64 bg-surface dark:bg-on-surface border-r border-surface-variant dark:border-outline-variant p-4 z-40 hidden md:flex flex-col">
+<div class="mb-8 px-2">
+<h2 class="font-label-md text-label-md text-on-surface-variant uppercase tracking-widest mb-4">Scheduling Hub</h2>
+<button class="w-full bg-primary text-on-primary py-3 px-4 rounded-xl font-button flex items-center justify-center gap-2 shadow-md hover:shadow-lg active:scale-95 transition-all duration-150">
+<span class="material-symbols-outlined text-[20px]">add</span>
+                Create Appointment
+            </button>
+</div>
+<nav class="flex flex-col gap-1 grow">
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-high transition-all rounded-lg" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-label-md text-label-md">Dashboard</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 bg-secondary-container text-on-secondary-container rounded-lg font-semibold shadow-sm" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">calendar_month</span>
+<span class="font-label-md text-label-md">Calendar</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-high transition-all rounded-lg" href="#">
+<span class="material-symbols-outlined">event_note</span>
+<span class="font-label-md text-label-md">Bookings</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-high transition-all rounded-lg" href="#">
+<span class="material-symbols-outlined">group</span>
+<span class="font-label-md text-label-md">Clients</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-high transition-all rounded-lg" href="#">
+<span class="material-symbols-outlined">bar_chart</span>
+<span class="font-label-md text-label-md">Analytics</span>
+</a>
+</nav>
+<div class="mt-auto flex flex-col gap-1 border-t border-surface-variant pt-4">
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-high transition-all rounded-lg" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-label-md text-label-md">Settings</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant hover:bg-surface-container-high transition-all rounded-lg" href="#">
+<span class="material-symbols-outlined">contact_support</span>
+<span class="font-label-md text-label-md">Support</span>
+</a>
+</div>
+</aside>
+<!-- Main Content Canvas -->
+<main class="md:ml-64 mt-16 p-lg min-h-[calc(100vh-64px)] relative">
+<!-- Calendar Header Controls -->
+<div class="flex flex-col md:flex-row md:items-center justify-between mb-xl gap-4">
+<div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface">October 2023</h1>
+<p class="font-body-md text-body-md text-on-surface-variant">View and manage your upcoming client sessions.</p>
+</div>
+<div class="flex items-center gap-2 bg-surface-container-low p-1 rounded-xl border border-surface-variant">
+<button class="px-4 py-1.5 rounded-lg text-label-md font-label-md transition-all hover:bg-surface-container">Day</button>
+<button class="px-4 py-1.5 rounded-lg text-label-md font-label-md transition-all hover:bg-surface-container">Week</button>
+<button class="px-4 py-1.5 rounded-lg text-label-md font-label-md bg-white shadow-sm border border-outline-variant">Month</button>
+<button class="px-4 py-1.5 rounded-lg text-label-md font-label-md transition-all hover:bg-surface-container">List</button>
+</div>
+</div>
+<!-- Main Calendar Grid Container -->
+<div class="bg-surface-container-lowest border border-surface-variant rounded-xl overflow-hidden shadow-sm relative group">
+<!-- Weekday Headers -->
+<div class="grid grid-cols-7 border-b border-surface-variant bg-surface-container-low">
+<div class="p-3 text-center text-label-md font-label-md text-on-surface-variant uppercase tracking-tighter">Sun</div>
+<div class="p-3 text-center text-label-md font-label-md text-on-surface-variant uppercase tracking-tighter">Mon</div>
+<div class="p-3 text-center text-label-md font-label-md text-on-surface-variant uppercase tracking-tighter">Tue</div>
+<div class="p-3 text-center text-label-md font-label-md text-on-surface-variant uppercase tracking-tighter">Wed</div>
+<div class="p-3 text-center text-label-md font-label-md text-on-surface-variant uppercase tracking-tighter">Thu</div>
+<div class="p-3 text-center text-label-md font-label-md text-on-surface-variant uppercase tracking-tighter">Fri</div>
+<div class="p-3 text-center text-label-md font-label-md text-on-surface-variant uppercase tracking-tighter">Sat</div>
+</div>
+<!-- Calendar Days (The Bento Grid) -->
+<div class="bento-grid min-h-[600px] relative">
+<!-- Row 1 Skeleton Days -->
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface-variant/40 font-bold">24</span>
+<div class="skeleton-shimmer h-3 w-3/4 rounded-full opacity-30"></div>
+</div>
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface-variant/40 font-bold">25</span>
+<div class="skeleton-shimmer h-3 w-1/2 rounded-full opacity-30"></div>
+</div>
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface-variant/40 font-bold">26</span>
+</div>
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface-variant/40 font-bold">27</span>
+<div class="skeleton-shimmer h-3 w-2/3 rounded-full opacity-30"></div>
+</div>
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface-variant/40 font-bold">28</span>
+</div>
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface-variant/40 font-bold">29</span>
+<div class="skeleton-shimmer h-3 w-4/5 rounded-full opacity-30"></div>
+</div>
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface-variant/40 font-bold">30</span>
+</div>
+<!-- Row 2 Current Month Oct 1-7 -->
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface font-bold">1</span>
+<div class="skeleton-shimmer h-6 w-full rounded-lg opacity-20"></div>
+</div>
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface font-bold">2</span>
+</div>
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface font-bold">3</span>
+<div class="skeleton-shimmer h-6 w-full rounded-lg opacity-20"></div>
+<div class="skeleton-shimmer h-6 w-4/5 rounded-lg opacity-20"></div>
+</div>
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface font-bold">4</span>
+</div>
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface font-bold">5</span>
+</div>
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface font-bold">6</span>
+<div class="skeleton-shimmer h-6 w-full rounded-lg opacity-20"></div>
+</div>
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface font-bold">7</span>
+</div>
+<!-- Row 3 Oct 8-14 (The "Empty State" Anchor Focus Area) -->
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface font-bold">8</span>
+</div>
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface font-bold">9</span>
+</div>
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface font-bold">10</span>
+</div>
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface font-bold">11</span>
+</div>
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface font-bold">12</span>
+</div>
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface font-bold">13</span>
+</div>
+<div class="bg-white p-3 flex flex-col gap-2">
+<span class="text-on-surface font-bold">14</span>
+</div>
+<!-- Row 4-5 Remaining Skeletons -->
+<div class="bg-white p-3"><span class="text-on-surface font-bold opacity-30">15</span></div>
+<div class="bg-white p-3"><span class="text-on-surface font-bold opacity-30">16</span></div>
+<div class="bg-white p-3"><span class="text-on-surface font-bold opacity-30">17</span></div>
+<div class="bg-white p-3"><span class="text-on-surface font-bold opacity-30">18</span></div>
+<div class="bg-white p-3"><span class="text-on-surface font-bold opacity-30">19</span></div>
+<div class="bg-white p-3"><span class="text-on-surface font-bold opacity-30">20</span></div>
+<div class="bg-white p-3"><span class="text-on-surface font-bold opacity-30">21</span></div>
+<div class="bg-white p-3"><span class="text-on-surface font-bold opacity-30">22</span></div>
+<div class="bg-white p-3"><span class="text-on-surface font-bold opacity-30">23</span></div>
+<div class="bg-white p-3"><span class="text-on-surface font-bold opacity-30">24</span></div>
+<div class="bg-white p-3"><span class="text-on-surface font-bold opacity-30">25</span></div>
+<div class="bg-white p-3"><span class="text-on-surface font-bold opacity-30">26</span></div>
+<div class="bg-white p-3"><span class="text-on-surface font-bold opacity-30">27</span></div>
+<div class="bg-white p-3"><span class="text-on-surface font-bold opacity-30">28</span></div>
+<!-- THE EMPTY STATE OVERLAY (CENTRAL FRIENDLY ILLUSTRATION) -->
+<div class="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+<div class="glass-card p-12 rounded-[24px] shadow-2xl flex flex-col items-center max-w-lg text-center pointer-events-auto transform transition-transform hover:scale-[1.02] duration-300">
+<div class="w-48 h-48 mb-8 relative">
+<!-- Friendly Illustration placeholder -->
+<div class="absolute inset-0 bg-primary/5 rounded-full animate-pulse"></div>
+<img class="w-full h-full object-contain relative z-10" data-alt="A charming, minimalist 3D illustration of an organic, friendly blue blob character sitting on a large floating calendar page. The character is looking at a blank list with a thoughtful, smiling expression. The scene is bright and airy, using soft indigo and lavender tones, with clean white space and a corporate modern aesthetic. High-key lighting with soft, ambient occlusion shadows." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAKE0LpnEo8IS4UyRnx0iDh0ZZ057O1lJ0i6gTcnEnhgbIdmycOzgYvevkTZA2wP4OX0Dex1BrchscVkvh5BbYRGuYzSP0KspF4jkVwSbx4P_Q5sHLPRWK7Rs2OEZf75i2grYZPJQXy-NclB_j3faRBZfCoeeey4SYlq0LkS1f31BnYkLNimPG4JzUWAp_57cXQn2wgP3B8ai_XLQdkxBHsbY7S5v0Fu31Wm-mcw4T1SRIFWn4kBKOeCg"/>
+</div>
+<h3 class="font-headline-lg text-headline-lg text-on-surface mb-2">No appointments yet — create one</h3>
+<p class="font-body-md text-body-md text-on-surface-variant mb-8 px-8">
+                            Your schedule for October is looking pretty open. Start filling it up by inviting clients or manual booking.
+                        </p>
+<button class="bg-primary text-on-primary px-8 py-4 rounded-xl font-button text-button shadow-lg shadow-primary/20 hover:shadow-primary/40 hover:-translate-y-0.5 active:translate-y-0 transition-all flex items-center gap-3">
+<span class="material-symbols-outlined">add_circle</span>
+                            Schedule First Meeting
+                        </button>
+</div>
+</div>
+<!-- Subtle Grid Lines (Visual Texture) -->
+<div class="absolute inset-0 pointer-events-none border-[12px] border-surface-container-lowest/50 rounded-xl"></div>
+</div>
+</div>
+<!-- Secondary Information / Bento Section Below -->
+<section class="mt-xl grid grid-cols-1 md:grid-cols-3 gap-lg">
+<div class="bg-white p-lg rounded-xl border border-surface-variant flex items-center gap-4 hover:shadow-md transition-shadow">
+<div class="w-12 h-12 bg-tertiary-container text-on-tertiary-container rounded-full flex items-center justify-center">
+<span class="material-symbols-outlined">auto_awesome</span>
+</div>
+<div>
+<h4 class="font-headline-md text-[16px] font-bold">Quick Setup</h4>
+<p class="font-body-md text-body-md text-on-surface-variant">Sync your Google Calendar in 2 mins.</p>
+</div>
+</div>
+<div class="bg-white p-lg rounded-xl border border-surface-variant flex items-center gap-4 hover:shadow-md transition-shadow">
+<div class="w-12 h-12 bg-secondary-container text-on-secondary-container rounded-full flex items-center justify-center">
+<span class="material-symbols-outlined">share</span>
+</div>
+<div>
+<h4 class="font-headline-md text-[16px] font-bold">Share Link</h4>
+<p class="font-body-md text-body-md text-on-surface-variant">Let clients book directly with you.</p>
+</div>
+</div>
+<div class="bg-white p-lg rounded-xl border border-surface-variant flex items-center gap-4 hover:shadow-md transition-shadow">
+<div class="w-12 h-12 bg-primary-container text-on-primary-container rounded-full flex items-center justify-center">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">insights</span>
+</div>
+<div>
+<h4 class="font-headline-md text-[16px] font-bold">Booking Analytics</h4>
+<p class="font-body-md text-body-md text-on-surface-variant">Track your growth over time.</p>
+</div>
+</div>
+</section>
+</main>
+<!-- FAB (Suppressed based on rules for focused view, but kept for Contextual Dashboard Home logic) -->
+<button class="fixed bottom-margin-desktop right-margin-desktop w-14 h-14 bg-primary text-on-primary rounded-full shadow-2xl flex items-center justify-center z-50 hover:scale-110 active:scale-95 transition-all md:hidden">
+<span class="material-symbols-outlined text-[24px]">add</span>
+</button>
+<script>
+        // Simple micro-interaction for skeleton loading states
+        document.addEventListener('DOMContentLoaded', () => {
+            const skeletons = document.querySelectorAll('.skeleton-shimmer');
+            skeletons.forEach((s, i) => {
+                s.style.animationDelay = `${i * 100}ms`;
+            });
+        });
+    </script>
+</body></html>
