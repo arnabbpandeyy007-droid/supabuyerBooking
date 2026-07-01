@@ -4,9 +4,23 @@ import { useState } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { EmptyState } from "@/components/ui-utils/states"
-import { Search, Users } from "lucide-react"
+import { Search, Users, Pencil } from "lucide-react"
+import { EditCustomerDialog } from "./edit-customer-dialog"
+
+function EditCustomerButton({ customer }: { customer: Customer }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setOpen(true)}>
+        <Pencil className="w-3.5 h-3.5" />
+      </Button>
+      <EditCustomerDialog customer={customer} open={open} onOpenChange={setOpen} />
+    </>
+  )
+}
 
 type Customer = {
   id: string
@@ -66,13 +80,16 @@ export function CustomersTable({ customers }: { customers: Customer[] }) {
                   <p className="font-medium truncate">{c.firstName} {c.lastName}</p>
                   <p className="text-xs text-muted-foreground truncate">{c.email}{c.phone ? ` · ${c.phone}` : ""}</p>
                 </div>
-                <div className="text-right">
-                  <Badge variant="secondary" className="text-[10px]">{c._count.appointments} booking{c._count.appointments !== 1 ? "s" : ""}</Badge>
-                  {c.appointments[0] && (
-                    <p className="text-[10px] text-muted-foreground mt-1">
-                      Next: {c.appointments[0].service.name}
-                    </p>
-                  )}
+                <div className="text-right flex items-center gap-2">
+                  <div>
+                    <Badge variant="secondary" className="text-[10px]">{c._count.appointments} booking{c._count.appointments !== 1 ? "s" : ""}</Badge>
+                    {c.appointments[0] && (
+                      <p className="text-[10px] text-muted-foreground mt-1">
+                        Next: {c.appointments[0].service.name}
+                      </p>
+                    )}
+                  </div>
+                  <EditCustomerButton customer={c} />
                 </div>
               </div>
             ))}

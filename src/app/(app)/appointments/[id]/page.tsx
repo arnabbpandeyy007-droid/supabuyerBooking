@@ -11,6 +11,7 @@ import { ArrowLeft, Calendar, Clock, User, Mail, Phone, DollarSign, FileText, Us
 import { AppointmentActions } from "@/components/appointments/appointment-actions"
 import { ReassignStaff } from "@/components/appointments/reassign-staff"
 import { MoveAppointmentButton } from "@/components/appointments/move-appointment-button"
+import { EditAppointmentButton } from "@/components/appointments/edit-appointment-button"
 
 const STATUS_TONES: Record<string, string> = {
   pending: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
@@ -42,17 +43,22 @@ export default async function AppointmentDetailPage({ params }: { params: Promis
   })
   if (!appt) notFound()
 
-  // Fetch customer history for no-show flag + first-time indicator
-  const customerHistory = await db.appointment.findMany({
-    where: {
-      organizationId: org.id,
-      customerId: appt.customerId,
-      id: { not: appt.id },
-    },
-    select: { id: true, status: true, startTime: true, serviceId: true },
-    orderBy: { startTime: "desc" },
-    take: 10,
-  })
+  // Fetch lists for edit dialog + customer history
+  const [allServices, allStaff, allCustomers, customerHistory] = await Promise.all([
+    db.service.findMany({ where: { organizationId: org.id, isActive: true }, orderBy: { name: "asc" } }),
+    db.staffProfile.findMany({ where: { organizationId: org.id, isActive: true }, orderBy: { name: "asc" } }),
+    db.customer.findMany({ where: { organizationId: org.id }, orderBy: { lastName: "asc" } }),
+    db.appointment.findMany({
+      where: {
+        organizationId: org.id,
+        customerId: appt.customerId,
+        id: { not: appt.id },
+      },
+      select: { id: true, status: true, startTime: true, serviceId: true },
+      orderBy: { startTime: "desc" },
+      take: 10,
+    }),
+  ])
   const priorCount = customerHistory.length
   const noShowCount = customerHistory.filter((a) => a.status === "no_show").length
   const completedCount = customerHistory.filter((a) => a.status === "completed").length
@@ -188,6 +194,24 @@ export default async function AppointmentDetailPage({ params }: { params: Promis
               <CardTitle className="text-base">Actions</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
+              <EditAppointmentButton
+                appointmentId={appt.id}
+                current={{
+                  serviceId: appt.serviceId,
+                  staffId: appt.staffId ?? "",
+                  customerId: appt.customerId,
+                  startTime: appt.startTime,
+                  notes: appt.notes,
+                  internalNotes: appt.internalNotes,
+                  discount: appt.discount,
+                  tax: appt.tax,
+                  paymentStatus: appt.paymentStatus,
+                  status: appt.status,
+                }}
+                services={allServices.map((s) => ({ id: s.id, name: s.name, durationMin: s.durationMin, price: s.price }))}
+                staff={allStaff.map((s) => ({ id: s.id, name: s.name }))}
+                customers={allCustomers.map((c) => ({ id: c.id, firstName: c.firstName, lastName: c.lastName, email: c.email }))}
+              />
               <MoveAppointmentButton
                 appointmentId={appt.id}
                 currentStartTime={appt.startTime}
@@ -195,7 +219,23 @@ export default async function AppointmentDetailPage({ params }: { params: Promis
                 staff={appt.service.staffServices.map((ss) => ({ id: ss.staff.id, name: ss.staff.name }))}
                 disabled={appt.status === "cancelled"}
               />
-              <AppointmentActions appointmentId={appt.id} status={appt.status} />
+              <AppointmentActions
+                appointmentId={appt.id}
+                status={appt.status}
+                snapshot={{
+                  serviceId: appt.serviceId,
+                  staffId: appt.staffId ?? "",
+                  customerId: appt.customerId,
+                  startTime: appt.startTime.toISOString(),
+                  status: appt.status,
+                  source: appt.source,
+                  notes: appt.notes,
+                  internalNotes: appt.internalNotes,
+                  discount: appt.discount,
+                  tax: appt.tax,
+                  paymentStatus: appt.paymentStatus,
+                }}
+              />
             </CardContent>
           </Card>
         </div>

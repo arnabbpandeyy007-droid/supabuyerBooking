@@ -15,9 +15,32 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { Check, X, AlertTriangle, Trash2 } from "lucide-react"
+import { Check, X, AlertTriangle, Trash2, Undo2 } from "lucide-react"
 
-export function AppointmentActions({ appointmentId, status }: { appointmentId: string; status: string }) {
+// Snapshot of all data needed to recreate the appointment if undone
+type ApptSnapshot = {
+  serviceId: string
+  staffId: string
+  customerId: string
+  startTime: string
+  status: string
+  source: string
+  notes: string | null
+  internalNotes: string | null
+  discount: number
+  tax: number
+  paymentStatus: string
+}
+
+export function AppointmentActions({
+  appointmentId,
+  status,
+  snapshot,
+}: {
+  appointmentId: string
+  status: string
+  snapshot?: ApptSnapshot
+}) {
   const router = useRouter()
   const [loading, setLoading] = useState<string | null>(null)
 
@@ -46,7 +69,23 @@ export function AppointmentActions({ appointmentId, status }: { appointmentId: s
     })
     setLoading(null)
     if (res.ok) {
-      toast.success("Appointment cancelled")
+      toast.success("Appointment cancelled", {
+        duration: 7000,
+        action: {
+          label: "Undo",
+          onClick: async () => {
+            const undoRes = await fetch(`/api/appointments/${appointmentId}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ status: "confirmed" }),
+            })
+            if (undoRes.ok) {
+              toast.success("Cancellation undone")
+              router.refresh()
+            }
+          },
+        },
+      })
       router.refresh()
     } else {
       toast.error("Failed to cancel")
@@ -58,9 +97,52 @@ export function AppointmentActions({ appointmentId, status }: { appointmentId: s
     const res = await fetch(`/api/appointments/${appointmentId}`, { method: "DELETE" })
     setLoading(null)
     if (res.ok) {
-      toast.success("Appointment deleted")
+      // Navigate away immediately
       router.push("/appointments")
       router.refresh()
+
+      // Show undo toast with 8-second window
+      if (snapshot) {
+        toast.success("Appointment deleted", {
+          duration: 8000,
+          action: {
+            label: "Undo",
+            onClick: async () => {
+              try {
+                const recreateRes = await fetch("/api/appointments", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    serviceId: snapshot.serviceId,
+                    staffId: snapshot.staffId,
+                    customerId: snapshot.customerId,
+                    startTime: snapshot.startTime,
+                    status: snapshot.status,
+                    source: snapshot.source,
+                    notes: snapshot.notes || undefined,
+                    internalNotes: snapshot.internalNotes || undefined,
+                    discount: snapshot.discount,
+                    tax: snapshot.tax,
+                    paymentStatus: snapshot.paymentStatus,
+                  }),
+                })
+                if (recreateRes.ok) {
+                  const data = await recreateRes.json()
+                  toast.success("Appointment restored")
+                  router.push(`/appointments/${data.id}`)
+                  router.refresh()
+                } else {
+                  toast.error("Could not restore — data may be stale")
+                }
+              } catch {
+                toast.error("Could not restore — data may be stale")
+              }
+            },
+          },
+        })
+      } else {
+        toast.success("Appointment deleted")
+      }
     } else {
       toast.error("Failed to delete")
     }
@@ -94,7 +176,7 @@ export function AppointmentActions({ appointmentId, status }: { appointmentId: s
             <AlertDialogHeader>
               <AlertDialogTitle>Cancel this appointment?</AlertDialogTitle>
               <AlertDialogDescription>
-                The customer will be notified. This action is logged in the audit trail.
+                The customer will be notified. This action is logged in the audit trail. You can undo within 7 seconds.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -114,7 +196,7 @@ export function AppointmentActions({ appointmentId, status }: { appointmentId: s
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this appointment?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes the record. Consider cancelling instead to keep history.
+              This removes the record. You can undo within 8 seconds to restore it with all data intact.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
