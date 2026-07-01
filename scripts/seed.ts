@@ -92,7 +92,7 @@ async function main() {
       name: "Acme Beauty Studio",
       slug: DEMO_ORG_SLUG,
       primaryColor: "#be185d",
-      currency: "USD",
+      currency: "INR",
       timezone: "America/New_York",
       memberships: { create: { userId: user.id, roleId: ownerRole!.id } },
       settings: { create: { reminderLeadHours: "24,2" } },
@@ -123,13 +123,13 @@ async function main() {
   // Services
   console.log("✂️ Creating services…")
   const services = await Promise.all([
-    db.service.create({ data: { organizationId: org.id, categoryId: hairCat.id, name: "Haircut & Style", description: "Wash, cut, and style", durationMin: 60, price: 65, color: "#3b82f6", bufferAfterMin: 10 } }),
-    db.service.create({ data: { organizationId: org.id, categoryId: hairCat.id, name: "Color & Highlights", description: "Full color service", durationMin: 120, price: 150, color: "#8b5cf6", bufferAfterMin: 15 } }),
-    db.service.create({ data: { organizationId: org.id, categoryId: hairCat.id, name: "Beard Trim", description: "Beard shaping and trim", durationMin: 30, price: 25, color: "#06b6d4" } }),
-    db.service.create({ data: { organizationId: org.id, categoryId: skinCat.id, name: "Facial Treatment", description: "Deep cleansing facial", durationMin: 75, price: 95, color: "#10b981", bufferAfterMin: 15 } }),
-    db.service.create({ data: { organizationId: org.id, categoryId: skinCat.id, name: "Microdermabrasion", description: "Skin resurfacing treatment", durationMin: 60, price: 120, color: "#84cc16" } }),
-    db.service.create({ data: { organizationId: org.id, categoryId: nailsCat.id, name: "Manicure", description: "Classic manicure", durationMin: 45, price: 35, color: "#ec4899" } }),
-    db.service.create({ data: { organizationId: org.id, categoryId: nailsCat.id, name: "Pedicure Spa", description: "Luxury spa pedicure", durationMin: 60, price: 55, color: "#f59e0b" } }),
+    db.service.create({ data: { organizationId: org.id, categoryId: hairCat.id, name: "Haircut & Style", description: "Wash, cut, and style", durationMin: 60, price: 499, color: "#3b82f6", bufferAfterMin: 10 } }),
+    db.service.create({ data: { organizationId: org.id, categoryId: hairCat.id, name: "Color & Highlights", description: "Full color service", durationMin: 120, price: 1499, color: "#8b5cf6", bufferAfterMin: 15 } }),
+    db.service.create({ data: { organizationId: org.id, categoryId: hairCat.id, name: "Beard Trim", description: "Beard shaping and trim", durationMin: 30, price: 199, color: "#06b6d4" } }),
+    db.service.create({ data: { organizationId: org.id, categoryId: skinCat.id, name: "Facial Treatment", description: "Deep cleansing facial", durationMin: 75, price: 799, color: "#10b981", bufferAfterMin: 15 } }),
+    db.service.create({ data: { organizationId: org.id, categoryId: skinCat.id, name: "Microdermabrasion", description: "Skin resurfacing treatment", durationMin: 60, price: 999, color: "#84cc16" } }),
+    db.service.create({ data: { organizationId: org.id, categoryId: nailsCat.id, name: "Manicure", description: "Classic manicure", durationMin: 45, price: 299, color: "#ec4899" } }),
+    db.service.create({ data: { organizationId: org.id, categoryId: nailsCat.id, name: "Pedicure Spa", description: "Luxury spa pedicure", durationMin: 60, price: 449, color: "#f59e0b" } }),
   ])
 
   // Staff

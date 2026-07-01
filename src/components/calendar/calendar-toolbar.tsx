@@ -207,7 +207,7 @@ export function CalendarToolbar({
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {v}
+                {v === "agenda" ? "Staff" : v}
               </button>
             ))}
           </div>
