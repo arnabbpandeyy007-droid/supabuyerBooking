@@ -6,7 +6,9 @@ import { CalendarToolbar } from "@/components/calendar/calendar-toolbar"
 import { CalendarRightSidebar } from "@/components/calendar/calendar-right-sidebar"
 import { startOfWeek, addDays, endOfWeek, format, isSameDay } from "date-fns"
 import { Card, CardContent } from "@/components/ui/card"
-import { CalendarX } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { CalendarX, Plus } from "lucide-react"
+import Link from "next/link"
 
 export default async function CalendarPage({
   searchParams,
@@ -144,12 +146,29 @@ export default async function CalendarPage({
       <div className="flex flex-1 min-h-0">
         {/* Main calendar area */}
         <div className="flex-1 min-w-0 overflow-y-auto scrollbar-premium p-4">
+          {/* Empty state: no appointments + filters active */}
           {mappedAppts.length === 0 && (sp.q || sp.staffId || sp.serviceId || sp.status || sp.paymentStatus) ? (
             <Card>
               <CardContent className="py-16 text-center">
                 <CalendarX className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
                 <h3 className="font-medium text-lg mb-1">No appointments match your filters</h3>
                 <p className="text-sm text-muted-foreground">Try adjusting or clearing your filters.</p>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {/* Empty state: no appointments at all + day/agenda view */}
+          {mappedAppts.length === 0 && !sp.q && !sp.staffId && !sp.serviceId && !sp.status && !sp.paymentStatus && (currentView === "day" || currentView === "agenda") ? (
+            <Card>
+              <CardContent className="py-16 text-center">
+                <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
+                  <CalendarX className="w-8 h-8 text-primary" />
+                </div>
+                <h3 className="font-semibold text-lg mb-1">No appointments on this day</h3>
+                <p className="text-sm text-muted-foreground mb-4">Schedule a new appointment to get started.</p>
+                <Button asChild>
+                  <Link href="/appointments/new"><Plus className="w-4 h-4 mr-1" />New Appointment</Link>
+                </Button>
               </CardContent>
             </Card>
           ) : null}
