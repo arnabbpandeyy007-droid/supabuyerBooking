@@ -330,3 +330,50 @@ Stage Summary:
 - Calendar redesigned with premium 3-column layout, indigo/blue/emerald palette, sticky toolbar with search+filters+view switcher, right sidebar with mini calendar + summary stats + upcoming list, premium appointment cards with status colors and payment badges.
 - Branding updated to "SupaBuyer Booking" across the app.
 - Build passes, lint clean, dark mode works, search and filters functional.
+
+---
+Task ID: 11
+Agent: main
+Task: Build enterprise-grade Settings module with 7 functional sections + nav search.
+
+Work Log:
+- Extended Organization model: added dateFormat, timeFormat, language fields. Changed primaryColor default to #6366F1 (indigo).
+- Extended BusinessSettings model with 20+ new fields: businessName, taxId, website, phone, email, address, city, state, postalCode, country, facebook, instagram, twitter, linkedin, slotDurationMin, publicBookingEnabled, requireApproval, maxBookingsPerDay, bookingPageTitle, bookingPageDescription, theme. Changed brandColor default to #6366F1.
+- Built /api/settings PATCH endpoint that accepts all fields + updates both Organization (name, timezone, currency, dateFormat, timeFormat, language, primaryColor) and BusinessSettings (all other fields) in one call. Audit logged.
+- Built /api/locations (POST) and /api/locations/[id] (PATCH, DELETE) with audit logging + role check (can_manage_settings).
+- Built /api/working-hours/[id] (PATCH) for inline editing of staff schedules.
+- Built SettingsNav (src/components/settings/settings-nav.tsx) — left sidebar with:
+  - Search box that filters sections by label/description in real-time
+  - 15 section entries (7 active, 8 marked "Soon")
+  - Active section highlighted with primary color + shadow
+  - "Coming soon" sections are dimmed + non-clickable
+  - Footer showing "X of Y sections available"
+- Built SettingsFormWrapper — reusable form container with:
+  - Title + description header
+  - Dirty state tracking ("● Unsaved changes" indicator)
+  - Sticky action bar: Audit link, Reset (discards changes), Save changes
+  - Success toast with optional audit-log link
+- Built 7 settings section components:
+  1. GeneralSettings: business name, logo URL, timezone (40+ options), currency (12 options), language (8 options), date format (6 options), time format (2 options)
+  2. BusinessProfileSettings: tax ID, address, city/state/postal/country, phone, email, website, social links (Facebook, Instagram, Twitter, LinkedIn)
+  3. LocationsSettings: CRUD for locations with add/edit/delete, active toggle, inline form
+  4. WorkingHoursSettings: expandable per-staff cards with day-by-day schedule editor (toggle working, start/end time inputs, inline save)
+  5. AppointmentRulesSettings: slot duration, buffer, lead time, max advance, cancellation policy, reminder schedule, deposit (fixed/percentage), customer cancel/reschedule toggles
+  6. OnlineBookingSettings: enable public booking, require approval, booking page title/description, max bookings per day
+  7. AppearanceSettings: theme picker (light/dark/system with visual previews), brand color picker (native color input + hex + 10 preset swatches), live theme switching via next-themes
+- Fixed server action issue: removed inline "use server" functions from server components. All section components now handle their own saving via client-side fetch to /api/settings.
+- Browser-verified:
+  - Settings nav loads with search + 15 sections (7 active, 8 "Soon")
+  - General Settings: form pre-filled with org data, changed business name → "Settings saved" toast
+  - Business Profile: navigated via sidebar, form loads with tax/address/social fields
+  - Locations: shows existing locations with edit/delete/toggle
+  - Working Hours: 4 staff cards expandable to show day-by-day schedules
+  - Appearance: theme picker + brand color picker with live preview
+  - All sections save via PATCH /api/settings with audit logging
+- ESLint clean, production build passes (0 errors).
+
+Stage Summary:
+- 7 fully functional settings sections delivered (General, Business Profile, Locations, Working Hours, Appointment Rules, Online Booking, Appearance).
+- 8 sections marked "Coming Soon" in nav (Notifications, Payments, Coupons, Integrations, Security, Reports, Backup, Audit — last one links to existing audit-log page).
+- Searchable nav sidebar, dirty-state tracking, sticky action bar with Save/Reset/Audit on every page.
+- Premium SaaS design with indigo palette, 12px radius cards, soft shadows.

@@ -81,9 +81,12 @@ model Organization {
   name            String
   slug            String        @unique
   logoUrl         String?
-  primaryColor    String        @default("#0f172a")
+  primaryColor    String        @default("#6366F1")
   timezone        String        @default("UTC")
   currency        String        @default("USD")
+  dateFormat      String        @default("MMM d, yyyy")
+  timeFormat      String        @default("h:mm a")
+  language        String        @default("en")
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   memberships     Membership[]
@@ -549,17 +552,49 @@ model Review {
 model BusinessSettings {
   id                     String       @id @default(cuid())
   organizationId         String       @unique
+
+  // General
+  businessName           String?
+  taxId                  String?      // GST/VAT/EIN
+  website                String?
+  phone                  String?
+  email                  String?
+  address                String?
+  city                   String?
+  state                  String?
+  postalCode             String?
+  country                String?
+
+  // Social
+  facebook               String?
+  instagram              String?
+  twitter                String?
+  linkedin               String?
+
+  // Appointment Rules
   bookingLeadTimeMin     Int          @default(0)
   bookingMaxAdvanceDays  Int          @default(60)
   cancellationPolicyHours Int         @default(24)
   bufferBetweenApptsMin  Int          @default(0)
+  slotDurationMin        Int          @default(30)
   requireDeposit         Boolean      @default(false)
   depositAmount          Float        @default(0)
   depositType            String       @default("fixed") // fixed | percentage
   allowCustomerCancel    Boolean      @default(true)
   allowCustomerReschedule Boolean     @default(true)
-  reminderLeadHours      String       @default("24,2")  // comma-separated hours before
-  brandColor             String       @default("#0f172a")
+  reminderLeadHours      String       @default("24,2")
+
+  // Online Booking
+  publicBookingEnabled   Boolean      @default(true)
+  requireApproval        Boolean      @default(false)
+  maxBookingsPerDay      Int          @default(0) // 0 = unlimited
+  bookingPageTitle       String?
+  bookingPageDescription String?
+
+  // Appearance
+  brandColor             String       @default("#6366F1")
+  theme                  String       @default("system") // light | dark | system
+
   createdAt              DateTime     @default(now())
   updatedAt              DateTime     @updatedAt
   organization           Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
