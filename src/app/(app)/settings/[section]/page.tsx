@@ -29,7 +29,7 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
     }),
   ])
 
-  const s = settings ?? {}
+  const s: any = settings ?? {}
   const orgData = {
     orgName: org.name,
     logoUrl: org.logoUrl ?? "",

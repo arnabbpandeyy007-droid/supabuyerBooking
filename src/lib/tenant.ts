@@ -128,7 +128,7 @@ export async function requirePermission(permission: Permission) {
  * It does NOT add the filter to creates/updates — those must pass `organizationId`
  * explicitly through the data payload.
  */
-export function withOrg(orgId: string) {
+export function withOrg(organizationId: string) {
   const wrap = <T extends Record<string, any>>(delegate: T): T => {
     return new Proxy(delegate, {
       get(target, prop, receiver) {
@@ -148,7 +148,7 @@ export function withOrg(orgId: string) {
               args[0] = { where: { organizationId } }
             }
           }
-          return original.apply(target, args)
+          return (original as (...args: any[]) => any).apply(target, args)
         }
       },
     })

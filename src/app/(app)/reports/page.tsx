@@ -124,7 +124,7 @@ export default async function ReportsPage({
     return ((curr - prev) / prev) * 100
   }
 
-  const kpis = [
+  const kpis: { label: string; value: number; format: "currency" | "number" | "percent"; change: number | null; invertColor?: boolean }[] = [
     { label: "Total Revenue", value: revenue, format: "currency", change: pctChange(revenue, prevRevenue) },
     { label: "Total Bookings", value: totalBookings, format: "number", change: pctChange(totalBookings, prevTotalBookings) },
     { label: "Avg. Booking Value", value: avgValue, format: "currency", change: pctChange(avgValue, prevAvgValue) },

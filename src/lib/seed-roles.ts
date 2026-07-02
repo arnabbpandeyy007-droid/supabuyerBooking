@@ -25,7 +25,7 @@ export async function ensureRolesSeeded() {
   }
 
   // Role <-> Permission links
-  for (const [roleName, perms] of Object.entries(ROLE_PERMISSIONS) as [RoleName, typeof PERMISSIONS][]) {
+  for (const [roleName, perms] of Object.entries(ROLE_PERMISSIONS) as [string, string[]][]) {
     const role = await db.role.findUnique({ where: { name: roleName } })
     if (!role) continue
     for (const code of perms) {

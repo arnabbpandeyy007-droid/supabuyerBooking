@@ -7,8 +7,6 @@ import { Button } from "@/components/ui/button"
 import { Loader2, Save, RotateCcw, History } from "lucide-react"
 import Link from "next/link"
 
-type SaveableField = string | number | boolean | null
-
 export function SettingsFormWrapper({
   title,
   description,
@@ -19,17 +17,17 @@ export function SettingsFormWrapper({
 }: {
   title: string
   description: string
-  initialData: Record<string, SaveableField>
-  onSave: (data: Record<string, SaveableField>) => Promise<{ ok: boolean; error?: string }>
-  children: (data: Record<string, SaveableField>, setData: (key: string, value: SaveableField) => void) => React.ReactNode
+  initialData: Record<string, any>
+  onSave: (data: Record<string, any>) => Promise<{ ok: boolean; error?: string }>
+  children: (data: Record<string, any>, setData: (key: string, value: any) => void) => React.ReactNode
   auditLink?: string
 }) {
   const router = useRouter()
-  const [data, setDataState] = useState<Record<string, SaveableField>>(initialData)
+  const [data, setDataState] = useState<Record<string, any>>(initialData)
   const [saving, setSaving] = useState(false)
   const [dirty, setDirty] = useState(false)
 
-  const setData = useCallback((key: string, value: SaveableField) => {
+  const setData = useCallback((key: string, value: any) => {
     setDataState((prev) => ({ ...prev, [key]: value }))
     setDirty(true)
   }, [])

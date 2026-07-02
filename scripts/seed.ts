@@ -182,7 +182,7 @@ async function main() {
   ]
   const customers = await Promise.all(customerNames.map(([firstName, lastName, email, phone]) =>
     db.customer.create({
-      data: { organizationId: org.id, firstName, lastName, email, phone },
+      data: { organizationId: org.id, firstName: firstName as string, lastName: lastName as string, email: email as string, phone: phone as string | null },
     })
   ))
 

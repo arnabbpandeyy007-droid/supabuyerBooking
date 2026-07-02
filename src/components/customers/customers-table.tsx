@@ -29,6 +29,7 @@ type Customer = {
   email: string
   phone: string | null
   notes: string | null
+  marketingOptIn: boolean
   createdAt: Date
   _count: { appointments: number }
   appointments: { startTime: Date; service: { name: string } }[]
