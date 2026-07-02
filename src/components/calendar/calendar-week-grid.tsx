@@ -62,35 +62,37 @@ export function CalendarWeekGrid({
 
   return (
     <div className="flex flex-col h-full">
-      {/* Day headers */}
-      <div className="grid grid-cols-[60px_repeat(7,1fr)] border-b sticky top-0 bg-background z-10">
-        <div className="p-2 text-xs text-muted-foreground text-right pr-3">
-          {format(currentDate, "zzz")}
-        </div>
-        {days.map((day) => {
-          const isTodayDate = isToday(day)
-          const isSelected = isSameDay(day, currentDate)
-          return (
-            <div key={day.toISOString()} className={cn("p-2 text-center border-l", isTodayDate && "bg-primary/5")}>
-              <div className="text-[10px] uppercase text-muted-foreground font-medium">{format(day, "EEE")}</div>
-              <div className={cn(
-                "text-lg font-bold mt-0.5 inline-flex items-center justify-center w-8 h-8 rounded-full",
-                isTodayDate ? "bg-primary text-primary-foreground" : isSelected ? "bg-muted" : ""
-              )}>
-                {format(day, "d")}
+      {/* Day headers — horizontal scroll on mobile */}
+      <div className="overflow-x-auto scrollbar-premium">
+        <div className="grid grid-cols-[50px_repeat(7,minmax(80px,1fr))] border-b sticky top-0 bg-background z-10 min-w-[700px]">
+          <div className="p-2 text-xs text-muted-foreground text-right pr-2">
+            {format(currentDate, "zzz")}
+          </div>
+          {days.map((day) => {
+            const isTodayDate = isToday(day)
+            const isSelected = isSameDay(day, currentDate)
+            return (
+              <div key={day.toISOString()} className={cn("p-2 text-center border-l", isTodayDate && "bg-primary/5")}>
+                <div className="text-[10px] uppercase text-muted-foreground font-medium">{format(day, "EEE")}</div>
+                <div className={cn(
+                  "text-base font-bold mt-0.5 inline-flex items-center justify-center w-7 h-7 rounded-full",
+                  isTodayDate ? "bg-primary text-primary-foreground" : isSelected ? "bg-muted" : ""
+                )}>
+                  {format(day, "d")}
+                </div>
               </div>
-            </div>
-          )
-        })}
+            )
+          })}
+        </div>
       </div>
 
-      {/* Time grid */}
-      <div className="flex-1 overflow-y-auto scrollbar-premium">
-        <div className="grid grid-cols-[60px_repeat(7,1fr)] relative">
+      {/* Time grid — horizontal scroll on mobile */}
+      <div className="flex-1 overflow-auto scrollbar-premium">
+        <div className="grid grid-cols-[50px_repeat(7,minmax(80px,1fr))] relative min-w-[700px]">
           {/* Time labels */}
           <div className="relative">
             {hours.map((h) => (
-              <div key={h} className="text-[10px] text-muted-foreground text-right pr-3 -translate-y-1.5" style={{ height: HOUR_HEIGHT }}>
+              <div key={h} className="text-[10px] text-muted-foreground text-right pr-2 -translate-y-1.5" style={{ height: HOUR_HEIGHT }}>
                 {format(new Date().setHours(h, 0, 0, 0), "h:mm")}
               </div>
             ))}

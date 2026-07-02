@@ -1,26 +1,15 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { EmptyState } from "@/components/ui-utils/states"
-import { Search, Users, Pencil } from "lucide-react"
-import { EditCustomerDialog } from "./edit-customer-dialog"
-
-function EditCustomerButton({ customer }: { customer: Customer }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setOpen(true)}>
-        <Pencil className="w-3.5 h-3.5" />
-      </Button>
-      <EditCustomerDialog customer={customer} open={open} onOpenChange={setOpen} />
-    </>
-  )
-}
+import { Search, Users } from "lucide-react"
+import { EditCustomerButton } from "./edit-customer-button"
 
 type Customer = {
   id: string
@@ -71,7 +60,11 @@ export function CustomersTable({ customers }: { customers: Customer[] }) {
         <CardContent className="p-0">
           <div className="divide-y">
             {filtered.map((c) => (
-              <div key={c.id} className="flex items-center gap-3 p-4">
+              <Link
+                key={c.id}
+                href={`/customers/${c.id}`}
+                className="flex items-center gap-3 p-4 hover:bg-muted/40 transition-colors"
+              >
                 <Avatar className="w-9 h-9">
                   <AvatarFallback className="text-xs">
                     {c.firstName[0]}{c.lastName[0]}
@@ -92,7 +85,7 @@ export function CustomersTable({ customers }: { customers: Customer[] }) {
                   </div>
                   <EditCustomerButton customer={c} />
                 </div>
-              </div>
+              </Link>
             ))}
             {filtered.length === 0 && (
               <div className="py-8 text-center text-sm text-muted-foreground">No customers match your search.</div>
