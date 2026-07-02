@@ -199,6 +199,7 @@ export default async function CalendarPage({
             <CalendarDayView
               appointments={mappedAppts}
               currentDate={targetDate}
+              timezone={org.timezone}
             />
           )}
 
