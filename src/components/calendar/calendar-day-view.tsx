@@ -35,6 +35,14 @@ export function CalendarDayView({
   const showTimeIndicator = now.getHours() >= START_HOUR && now.getHours() <= END_HOUR && isToday(currentDate)
   const timeIndicatorTop = ((now.getHours() - START_HOUR) + now.getMinutes() / 60) * HOUR_HEIGHT
 
+  // Group appointments by hour for proper rendering
+  const apptsByHour = new Map<number, Appt[]>()
+  for (const a of appointments) {
+    const h = a.startTime.getHours()
+    if (!apptsByHour.has(h)) apptsByHour.set(h, [])
+    apptsByHour.get(h)!.push(a)
+  }
+
   return (
     <div className="flex flex-col h-full p-4">
       <div className="mb-4">
@@ -52,30 +60,41 @@ export function CalendarDayView({
               hourEnd.setHours(h + 1, 0, 0, 0)
               const inHour = appointments.filter(a => a.startTime < hourEnd && a.endTime > hourStart)
               return (
-                <div key={h} className="flex border-t first:border-t-0" style={{ height: HOUR_HEIGHT }}>
-                  <div className="w-16 text-xs text-muted-foreground pt-1 pr-3 text-right">
+                <div key={h} className="flex border-t first:border-t-0 hover:bg-muted/20 transition-colors" style={{ height: HOUR_HEIGHT }}>
+                  <div className="w-14 text-xs text-muted-foreground pt-1.5 pr-2 text-right shrink-0">
                     {format(hourStart, "h a")}
                   </div>
-                  <div className="flex-1 relative border-l">
+                  <div className="flex-1 relative border-l p-1">
                     {inHour.map((a) => {
-                      const top = Math.max(0, (a.startTime.getHours() - h + a.startTime.getMinutes() / 60) * HOUR_HEIGHT)
-                      const height = Math.max(((a.endTime.getTime() - a.startTime.getTime()) / (60 * 1000) / 60) * HOUR_HEIGHT, 24)
+                      const startMin = a.startTime.getMinutes()
+                      const durationMin = (a.endTime.getTime() - a.startTime.getTime()) / (60 * 1000)
+                      const top = (startMin / 60) * HOUR_HEIGHT
+                      const height = Math.max((durationMin / 60) * HOUR_HEIGHT - 4, 28)
+                      const isShort = height < 40
                       return (
                         <Link
                           key={a.id}
                           href={`/appointments/${a.id}`}
-                          className="absolute left-1 right-1 rounded-lg text-white text-xs p-2 overflow-hidden hover:shadow-lg transition-all hover:scale-[1.01]"
+                          className="absolute left-1 right-1 rounded-lg text-white text-xs p-1.5 overflow-hidden hover:shadow-lg transition-all hover:z-20 block"
                           style={{ top, height, background: a.service.color }}
                         >
-                          <div className="flex items-center justify-between">
-                            <span className="font-bold">{format(a.startTime, "h:mm")}</span>
-                            {a.status === "confirmed" && <Check className="w-3 h-3" />}
-                            {a.status === "pending" && <Clock className="w-3 h-3" />}
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-bold text-[11px]">{format(a.startTime, "h:mm")}</span>
+                            <div className="flex items-center gap-0.5">
+                              {a.status === "confirmed" && <Check className="w-3 h-3 shrink-0" />}
+                              {a.status === "pending" && <Clock className="w-3 h-3 shrink-0" />}
+                              {a.status === "no_show" && <AlertTriangle className="w-3 h-3 shrink-0" />}
+                            </div>
                           </div>
-                          <div className="font-semibold truncate">{a.service.name}</div>
-                          <div className="truncate opacity-90">{a.customer.firstName} {a.customer.lastName}</div>
-                          {a.isFirstTime && height > 50 && (
-                            <span className="inline-block mt-0.5 text-[8px] px-1 rounded bg-white/20 font-bold uppercase">First-time</span>
+                          <div className="font-semibold text-[11px] truncate leading-tight">{a.service.name}</div>
+                          {!isShort && (
+                            <div className="text-[10px] opacity-90 truncate leading-tight">
+                              {a.customer.firstName} {a.customer.lastName}
+                              {a.staff ? ` · ${a.staff.name}` : ""}
+                            </div>
+                          )}
+                          {!isShort && a.isFirstTime && (
+                            <span className="inline-block mt-0.5 text-[8px] px-1 py-0 rounded bg-white/25 font-bold uppercase">First-time</span>
                           )}
                         </Link>
                       )
@@ -86,7 +105,7 @@ export function CalendarDayView({
             })}
             {/* Current time indicator */}
             {showTimeIndicator && (
-              <div className="absolute left-16 right-0 z-20 pointer-events-none" style={{ top: timeIndicatorTop }}>
+              <div className="absolute left-14 right-0 z-20 pointer-events-none" style={{ top: timeIndicatorTop }}>
                 <div className="relative">
                   <div className="absolute -left-1 -top-1.5 w-3 h-3 rounded-full bg-red-500" />
                   <div className="h-0.5 bg-red-500" />

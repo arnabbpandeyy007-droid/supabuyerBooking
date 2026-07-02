@@ -75,7 +75,7 @@ export function CalendarLeftSidebar({
     .slice(0, 3)
 
   return (
-    <div className="w-60 shrink-0 hidden lg:flex flex-col gap-3 p-3 border-r bg-card/30 overflow-y-auto scrollbar-premium">
+    <div className="w-64 shrink-0 hidden lg:flex flex-col gap-3 p-3 border-r bg-card/30 overflow-y-auto scrollbar-premium">
       {/* Mini Calendar */}
       <Card className="shadow-premium">
         <CardHeader className="pb-2">
@@ -135,29 +135,29 @@ export function CalendarLeftSidebar({
               Up Next
             </CardTitle>
           </CardHeader>
-          <CardContent className="pb-3 space-y-2">
+          <CardContent className="pb-3 space-y-1.5">
             {upcoming.map((a) => {
               const minsUntil = differenceInMinutes(a.startTime, now)
               const countdown = minsUntil < 60
                 ? `${minsUntil}m`
                 : minsUntil < 1440
-                ? `${Math.floor(minsUntil / 60)}h ${minsUntil % 60}m`
+                ? `${Math.floor(minsUntil / 60)}h`
                 : `${Math.floor(minsUntil / 1440)}d`
               return (
-                <div key={a.id} className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-muted/40 transition-colors">
+                <div key={a.id} className="flex items-center gap-2 p-2 rounded-lg hover:bg-muted/40 transition-colors">
                   <div className={cn(
-                    "w-9 h-9 rounded-lg flex flex-col items-center justify-center shrink-0 text-white",
+                    "w-10 h-10 rounded-lg flex flex-col items-center justify-center shrink-0 text-white",
                     a.status === "confirmed" ? "bg-emerald-500" : "bg-amber-500"
                   )}>
                     <span className="text-[10px] font-bold leading-none">{format(a.startTime, "h:mm")}</span>
-                    <span className="text-[8px] leading-none mt-0.5">{format(a.startTime, "a")}</span>
+                    <span className="text-[7px] leading-none mt-0.5 uppercase">{format(a.startTime, "a")}</span>
                   </div>
-                  <div className="flex-1 min-w-0">
+                  <div className="flex-1 min-w-0 overflow-hidden">
                     <div className="font-medium text-xs truncate">{a.customer.firstName} {a.customer.lastName}</div>
                     <div className="text-[10px] text-muted-foreground truncate">{a.service.name}</div>
                   </div>
                   <div className={cn(
-                    "text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0",
+                    "text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 whitespace-nowrap",
                     minsUntil < 60 ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"
                   )}>
                     {countdown}
