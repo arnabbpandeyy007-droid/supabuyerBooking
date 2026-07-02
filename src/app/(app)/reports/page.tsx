@@ -141,7 +141,7 @@ export default async function ReportsPage({
     return {
       name: svc?.name ?? "Unknown",
       bookings: b._count,
-      revenue: b._sum.total ?? b._sum.price ?? 0,
+      revenue: (b._sum.total ?? 0) > 0 ? b._sum.total! : (b._sum.price ?? 0),
       avgDuration: svc?.durationMin ?? 0,
       cancellationRate: svcAppts.length > 0 ? (cancelCount / svcAppts.length) * 100 : 0,
     }
@@ -207,13 +207,13 @@ export default async function ReportsPage({
   const byService = byServiceRaw.map((b) => ({
     name: services.find((s) => s.id === b.serviceId)?.name ?? "Unknown",
     count: b._count,
-    revenue: b._sum.total ?? b._sum.price ?? 0,
+    revenue: (b._sum.total ?? 0) > 0 ? b._sum.total! : (b._sum.price ?? 0),
   })).sort((a, b) => b.count - a.count)
 
   const byStaff = byStaffRaw.map((b) => ({
     name: staff.find((s) => s.id === b.staffId)?.name ?? "Unassigned",
     count: b._count,
-    revenue: b._sum.total ?? b._sum.price ?? 0,
+    revenue: (b._sum.total ?? 0) > 0 ? b._sum.total! : (b._sum.price ?? 0),
   })).sort((a, b) => b.count - a.count)
 
   return (

@@ -51,20 +51,20 @@ export default async function DashboardPage() {
   ] = await Promise.all([
     db.appointment.count({ where: { organizationId: org.id, startTime: { gte: startOfDay, lte: endOfDay }, status: { notIn: ["cancelled"] } } }),
     db.appointment.findMany({ where: { organizationId: org.id, startTime: { gte: now }, status: { in: ["pending", "confirmed"] } }, include: { service: true, staff: true, customer: true }, orderBy: { startTime: "asc" }, take: 6 }),
-    db.appointment.aggregate({ _sum: { total: true }, where: { organizationId: org.id, status: { in: ["completed", "confirmed"] }, startTime: { gte: startOfWeek, lte: now } } }),
+    db.appointment.aggregate({ _sum: { total: true, price: true }, where: { organizationId: org.id, status: { in: ["completed", "confirmed"] }, startTime: { gte: startOfWeek, lte: now } } }),
     db.appointment.count({ where: { organizationId: org.id, startTime: { gte: startOfWeek, lte: now }, status: { notIn: ["cancelled"] } } }),
     db.appointment.count({ where: { organizationId: org.id, status: "completed", startTime: { gte: startOfWeek, lte: now } } }),
     db.appointment.count({ where: { organizationId: org.id, status: "no_show", startTime: { gte: startOfWeek, lte: now } } }),
     db.appointment.count({ where: { organizationId: org.id, status: "cancelled", startTime: { gte: startOfWeek, lte: now } } }),
-    db.appointment.aggregate({ _sum: { total: true }, where: { organizationId: org.id, status: { in: ["completed", "confirmed"] }, startTime: { gte: startOfDay, lte: endOfDay } } }),
+    db.appointment.aggregate({ _sum: { total: true, price: true }, where: { organizationId: org.id, status: { in: ["completed", "confirmed"] }, startTime: { gte: startOfDay, lte: endOfDay } } }),
     db.appointment.count({ where: { organizationId: org.id, status: "completed", startTime: { gte: startOfDay, lte: endOfDay } } }),
     db.appointment.count({ where: { organizationId: org.id, status: "cancelled", startTime: { gte: startOfDay, lte: endOfDay } } }),
     db.customer.count({ where: { organizationId: org.id, appointments: { some: { startTime: { gte: startOfWeek } } } } }),
     db.customer.count({ where: { organizationId: org.id, createdAt: { gte: startOfWeek } } }),
     db.staffProfile.count({ where: { organizationId: org.id, isActive: true } }),
     db.appointment.groupBy({ by: ["status"], where: { organizationId: org.id, startTime: { gte: startOfWeek, lte: now } }, _count: true }),
-    db.appointment.groupBy({ by: ["serviceId"], where: { organizationId: org.id, startTime: { gte: startOfWeek, lte: now }, status: { notIn: ["cancelled"] } }, _count: true, _sum: { total: true } }),
-    db.appointment.groupBy({ by: ["staffId"], where: { organizationId: org.id, startTime: { gte: startOfWeek, lte: now }, status: { notIn: ["cancelled"] }, staffId: { not: null } }, _count: true, _sum: { total: true } }),
+    db.appointment.groupBy({ by: ["serviceId"], where: { organizationId: org.id, startTime: { gte: startOfWeek, lte: now }, status: { notIn: ["cancelled"] } }, _count: true, _sum: { total: true, price: true } }),
+    db.appointment.groupBy({ by: ["staffId"], where: { organizationId: org.id, startTime: { gte: startOfWeek, lte: now }, status: { notIn: ["cancelled"] }, staffId: { not: null } }, _count: true, _sum: { total: true, price: true } }),
     db.appointment.findMany({ where: { organizationId: org.id, status: { in: ["completed", "confirmed"] }, startTime: { gte: startOfWeek, lte: now } }, select: { startTime: true, total: true, price: true } }),
   ])
 
@@ -90,20 +90,22 @@ export default async function DashboardPage() {
   }
 
   const noShowRate = completedThisWeek + noShowThisWeek > 0 ? Math.round((noShowThisWeek / (completedThisWeek + noShowThisWeek)) * 100) : 0
-  const avgValue = weeklyAppts > 0 ? Math.round((weeklyRevenue._sum.total ?? 0) / weeklyAppts) : 0
+  const weeklyRevenueTotal = (weeklyRevenue._sum.total ?? 0) > 0 ? weeklyRevenue._sum.total! : (weeklyRevenue._sum.price ?? 0)
+  const todaysRevenueTotal = (todaysRevenue._sum.total ?? 0) > 0 ? todaysRevenue._sum.total! : (todaysRevenue._sum.price ?? 0)
+  const avgValue = weeklyAppts > 0 ? Math.round(weeklyRevenueTotal / weeklyAppts) : 0
 
   // Top services
   const topServices = byServiceRaw.map((b) => ({
     name: services.find((s) => s.id === b.serviceId)?.name ?? "Unknown",
     count: b._count,
-    revenue: b._sum.total ?? 0,
+    revenue: (b._sum.total ?? 0) > 0 ? b._sum.total! : (b._sum.price ?? 0),
   })).sort((a, b) => b.revenue - a.revenue).slice(0, 5)
 
   // Top staff
   const topStaff = byStaffRaw.map((b) => ({
     name: staff.find((s) => s.id === b.staffId)?.name ?? "Unknown",
     count: b._count,
-    revenue: b._sum.total ?? 0,
+    revenue: (b._sum.total ?? 0) > 0 ? b._sum.total! : (b._sum.price ?? 0),
     color: staff.find((s) => s.id === b.staffId)?.color ?? "#6366F1",
   })).sort((a, b) => b.revenue - a.revenue).slice(0, 5)
 
@@ -141,7 +143,7 @@ export default async function DashboardPage() {
       <DashboardKpis
         todaysCount={todaysCount}
         upcomingCount={upcoming.length}
-        weeklyRevenue={weeklyRevenue._sum.total ?? 0}
+        weeklyRevenue={weeklyRevenueTotal}
         weeklyBookings={weeklyAppts}
         noShowRate={noShowRate}
         currency={org.currency}
@@ -149,7 +151,7 @@ export default async function DashboardPage() {
 
       {/* Additional KPI cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3">
-        <KpiCard label="Revenue Today" value={formatCurrency(todaysRevenue._sum.total ?? 0, org.currency)} icon={DollarSign} tone="success" href="/reports" />
+        <KpiCard label="Revenue Today" value={formatCurrency(todaysRevenueTotal, org.currency)} icon={DollarSign} tone="success" href="/reports" />
         <KpiCard label="Completed Today" value={String(todayCompleted)} icon={CheckCircle2} tone="default" href="/appointments?status=completed" />
         <KpiCard label="Cancelled Today" value={String(todayCancelled)} icon={XCircle} tone="destructive" href="/appointments?status=cancelled" />
         <KpiCard label="Avg. Booking Value" value={formatCurrency(avgValue, org.currency)} icon={TrendingUp} tone="default" href="/reports" />
