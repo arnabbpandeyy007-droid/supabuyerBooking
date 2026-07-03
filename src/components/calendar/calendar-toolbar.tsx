@@ -23,6 +23,7 @@ import {
   Download,
   X,
   RotateCcw,
+  Users,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import {
@@ -194,9 +195,9 @@ export function CalendarToolbar({
         </div>
 
         <div className="ml-auto flex items-center gap-1.5">
-          {/* View switcher */}
+          {/* View switcher — Day/Week/Month only (time-range views) */}
           <div className="inline-flex rounded-lg border bg-muted/50 p-0.5">
-            {(["day", "week", "month", "agenda"] as View[]).map((v) => (
+            {(["day", "week", "month"] as View[]).map((v) => (
               <button
                 key={v}
                 onClick={() => changeView(v)}
@@ -207,10 +208,21 @@ export function CalendarToolbar({
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {v === "agenda" ? "Staff" : v}
+                {v}
               </button>
             ))}
           </div>
+
+          {/* Staff view toggle — separate from time-range views */}
+          <Button
+            variant={currentView === "agenda" ? "default" : "outline"}
+            size="sm"
+            className="h-8"
+            onClick={() => changeView("agenda")}
+          >
+            <Users className="w-3.5 h-3.5 mr-1" />
+            Staff View
+          </Button>
 
           {/* Filters */}
           <Popover open={showFilters} onOpenChange={setShowFilters}>

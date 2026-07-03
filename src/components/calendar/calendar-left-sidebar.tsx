@@ -143,8 +143,14 @@ export function CalendarLeftSidebar({
                 : minsUntil < 1440
                 ? `${Math.floor(minsUntil / 60)}h`
                 : `${Math.floor(minsUntil / 1440)}d`
+              const statusLabel = a.status === "confirmed" ? "Confirmed" : a.status === "pending" ? "Pending" : a.status === "completed" ? "Done" : a.status
               return (
-                <div key={a.id} className="flex items-center gap-2 p-2 rounded-lg hover:bg-muted/40 transition-colors">
+                <div
+                  key={a.id}
+                  className="flex items-start gap-2 p-2 rounded-lg hover:bg-muted/40 transition-colors cursor-pointer"
+                  title={`${a.customer.firstName} ${a.customer.lastName} — ${a.service.name} at ${format(a.startTime, "h:mm a")} (${statusLabel})`}
+                  onClick={() => window.location.href = `/appointments/${a.id}`}
+                >
                   <div className={cn(
                     "w-10 h-10 rounded-lg flex flex-col items-center justify-center shrink-0 text-white",
                     a.status === "confirmed" ? "bg-emerald-500" : "bg-amber-500"
@@ -153,8 +159,9 @@ export function CalendarLeftSidebar({
                     <span className="text-[7px] leading-none mt-0.5 uppercase">{format(a.startTime, "a")}</span>
                   </div>
                   <div className="flex-1 min-w-0 overflow-hidden">
-                    <div className="font-medium text-xs truncate">{a.customer.firstName} {a.customer.lastName}</div>
-                    <div className="text-[10px] text-muted-foreground truncate">{a.service.name}</div>
+                    <div className="font-medium text-xs leading-tight">{a.customer.firstName} {a.customer.lastName}</div>
+                    <div className="text-[10px] text-muted-foreground leading-tight mt-0.5">{a.service.name}</div>
+                    <div className="text-[9px] text-muted-foreground/70 leading-tight mt-0.5">{statusLabel} · {a.staff?.name ?? "Any staff"}</div>
                   </div>
                   <div className={cn(
                     "text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 whitespace-nowrap",
