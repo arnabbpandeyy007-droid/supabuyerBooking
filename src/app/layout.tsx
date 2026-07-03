@@ -1,21 +1,10 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
-import { Toaster } from "@/components/ui/toaster";
 import { AppProviders } from "@/components/providers/app-providers";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
-  title: "SupaBuyer Booking — Premium Appointment SaaS",
+  title: "SupaBuyer Booking - Premium Appointment SaaS",
   description: "Enterprise-grade appointment booking platform for salons, clinics, consultants, and service businesses.",
 };
 
@@ -26,13 +15,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body
-        suppressHydrationWarning
-        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}
-      >
+      <head>
+        <Script src="/theme-init.js" strategy="beforeInteractive" />
+      </head>
+      <body suppressHydrationWarning className="bg-background text-foreground antialiased">
         <AppProviders>
           {children}
-          <Toaster />
         </AppProviders>
       </body>
     </html>

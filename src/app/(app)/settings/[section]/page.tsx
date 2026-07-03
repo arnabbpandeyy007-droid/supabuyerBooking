@@ -43,9 +43,9 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
   }
 
   return (
-    <div className="flex h-[calc(100vh-3.5rem)]">
+    <div className="flex h-[calc(100vh-4rem)] flex-col md:flex-row">
       <SettingsNav activeSection={section} />
-      <div className="flex-1 min-w-0 overflow-y-auto scrollbar-premium">
+      <div className="min-w-0 flex-1 overflow-y-auto scrollbar-premium">
         {section === "general" && <GeneralSettings initialData={orgData} />}
         {section === "profile" && (
           <BusinessProfileSettings

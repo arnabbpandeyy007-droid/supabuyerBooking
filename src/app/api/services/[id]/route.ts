@@ -55,6 +55,13 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const existing = await db.service.findFirst({ where: { id, organizationId: org.id } })
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
+  const linkedAppointments = await db.appointment.findFirst({
+    where: { serviceId: id, status: { in: ["pending", "confirmed", "completed"] } }
+  })
+  if (linkedAppointments) {
+    return NextResponse.json({ error: "Cannot delete service with active bookings. Please deactivate it instead." }, { status: 400 })
+  }
+
   await db.service.delete({ where: { id } })
   await writeAuditLog({
     organizationId: org.id,

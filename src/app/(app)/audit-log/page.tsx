@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label"
 export default async function AuditLogPage({
   searchParams,
 }: {
-  searchParams: Promise<{ action?: string; actor?: string }>
+  searchParams: Promise<{ action?: string; actor?: string; page?: string }>
 }) {
   const { org, role } = await requireOrg()
   if (role === "staff") {
@@ -20,21 +20,40 @@ export default async function AuditLogPage({
     )
   }
 
-  const { action, actor } = await searchParams
-  const logs = await db.auditLog.findMany({
-    where: {
-      organizationId: org.id,
-      ...(action ? { action: { contains: action } } : {}),
-      ...(actor ? { actorEmail: { contains: actor } } : {}),
-    },
-    orderBy: { createdAt: "desc" },
-    take: 200,
-  })
+  const sp = await searchParams
+  const page = sp.page ? parseInt(sp.page, 10) : 1
+  const currentPage = isNaN(page) || page < 1 ? 1 : page
+  const pageSize = 50
+
+  const whereClause = {
+    organizationId: org.id,
+    ...(sp.action ? { action: { contains: sp.action } } : {}),
+    ...(sp.actor ? { actorEmail: { contains: sp.actor } } : {}),
+  }
+
+  const [totalEntries, logs] = await Promise.all([
+    db.auditLog.count({ where: whereClause }),
+    db.auditLog.findMany({
+      where: whereClause,
+      orderBy: { createdAt: "desc" },
+      skip: (currentPage - 1) * pageSize,
+      take: pageSize,
+    }),
+  ])
+
+  const totalPages = Math.max(1, Math.ceil(totalEntries / pageSize))
 
   return (
     <PageContainer>
-      <PageHeader title="Audit Log" description={`${logs.length} entr${logs.length === 1 ? "y" : "ies"}`} />
-      <AuditLogTable logs={logs} currentAction={action} currentActor={actor} />
+      <PageHeader title="Audit Log" description={`${totalEntries} entries total`} />
+      <AuditLogTable
+        logs={logs}
+        currentAction={sp.action}
+        currentActor={sp.actor}
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalEntries={totalEntries}
+      />
     </PageContainer>
   )
 }

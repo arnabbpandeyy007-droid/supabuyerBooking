@@ -3,12 +3,13 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
+import { z } from "zod"
+import { Loader2, Mail, Megaphone, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
-import { z } from "zod"
+import { Textarea } from "@/components/ui/textarea"
 
 const schema = z.object({
   firstName: z.string().min(1, "First name is required"),
@@ -53,39 +54,69 @@ export function CustomerForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="space-y-1.5">
-          <Label htmlFor="firstName">First name *</Label>
-          <Input id="firstName" required value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} />
-          {errors.firstName && <p className="text-xs text-destructive">{errors.firstName}</p>}
+    <form onSubmit={onSubmit} className="space-y-6">
+      <section className="space-y-4">
+        <div className="flex items-center gap-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
+            <UserRound className="h-4 w-4" />
+          </div>
+          <div>
+            <h2 className="text-sm font-semibold">Customer profile</h2>
+            <p className="text-xs text-muted-foreground">Primary identity and contact details.</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="firstName">First name *</Label>
+            <Input id="firstName" required value={form.firstName} aria-invalid={!!errors.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} />
+            {errors.firstName && <p className="text-xs text-destructive">{errors.firstName}</p>}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="lastName">Last name *</Label>
+            <Input id="lastName" required value={form.lastName} aria-invalid={!!errors.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} />
+            {errors.lastName && <p className="text-xs text-destructive">{errors.lastName}</p>}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="email" className="flex items-center gap-1.5"><Mail className="h-3.5 w-3.5" />Email *</Label>
+            <Input id="email" type="email" required value={form.email} aria-invalid={!!errors.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="phone">Phone</Label>
+            <Input id="phone" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-4 border-t pt-5">
+        <div className="flex items-center gap-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-accent text-accent-foreground">
+            <Megaphone className="h-4 w-4" />
+          </div>
+          <div>
+            <h2 className="text-sm font-semibold">Preferences</h2>
+            <p className="text-xs text-muted-foreground">Notes and communication consent.</p>
+          </div>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="lastName">Last name *</Label>
-          <Input id="lastName" required value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} />
-          {errors.lastName && <p className="text-xs text-destructive">{errors.lastName}</p>}
+          <Label htmlFor="notes">Notes</Label>
+          <Textarea id="notes" rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="email">Email *</Label>
-          <Input id="email" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="phone">Phone</Label>
-          <Input id="phone" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-        </div>
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="notes">Notes</Label>
-        <Textarea id="notes" rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-      </div>
-      <label className="flex items-center gap-2 text-sm">
-        <Switch checked={form.marketingOptIn} onCheckedChange={(v) => setForm({ ...form, marketingOptIn: v })} />
-        Marketing opt-in
-      </label>
-      <div className="flex gap-2 pt-2">
-        <Button type="submit" disabled={loading}>{loading ? "Saving…" : "Create customer"}</Button>
+        <label className="flex items-center justify-between gap-3 rounded-lg border bg-muted/30 p-3 text-sm">
+          <span>
+            <span className="block font-medium">Marketing opt-in</span>
+            <span className="text-xs text-muted-foreground">Allow promotional emails and announcements.</span>
+          </span>
+          <Switch checked={form.marketingOptIn} onCheckedChange={(v) => setForm({ ...form, marketingOptIn: v })} />
+        </label>
+      </section>
+
+      <div className="flex flex-col-reverse gap-2 border-t pt-5 sm:flex-row sm:justify-end">
         <Button type="button" variant="outline" onClick={() => router.push("/customers")}>Cancel</Button>
+        <Button type="submit" disabled={loading}>
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          Create customer
+        </Button>
       </div>
     </form>
   )

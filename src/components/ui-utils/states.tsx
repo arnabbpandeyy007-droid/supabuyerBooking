@@ -15,14 +15,14 @@ export function EmptyState({
   className?: string
 }) {
   return (
-    <div className={cn("flex flex-col items-center justify-center text-center py-12 px-4", className)}>
+    <div className={cn("flex flex-col items-center justify-center px-4 py-14 text-center", className)}>
       {icon && (
-        <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mb-3 text-muted-foreground">
+        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-lg border bg-muted/60 text-muted-foreground shadow-sm">
           {icon}
         </div>
       )}
-      <h3 className="font-medium">{title}</h3>
-      {description && <p className="text-sm text-muted-foreground mt-1 max-w-sm">{description}</p>}
+      <h3 className="font-semibold">{title}</h3>
+      {description && <p className="mt-1 max-w-sm text-sm leading-6 text-muted-foreground">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   )
@@ -32,7 +32,7 @@ export function LoadingState({ rows = 5, className }: { rows?: number; className
   return (
     <div className={cn("space-y-2", className)}>
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="h-12 rounded-md bg-muted/60 animate-pulse" />
+        <div key={i} className="h-12 animate-pulse rounded-lg bg-muted/70" />
       ))}
     </div>
   )

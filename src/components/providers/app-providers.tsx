@@ -1,7 +1,7 @@
 "use client"
 
 import { SessionProvider } from "next-auth/react"
-import { ThemeProvider } from "next-themes"
+import { ThemeProvider } from "./theme-provider"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
 import { useState, type ReactNode } from "react"
@@ -22,7 +22,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   return (
     <SessionProvider>
-      <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+      <ThemeProvider defaultTheme="system">
         <QueryClientProvider client={client}>
           {children}
           <SonnerToaster richColors position="top-right" />

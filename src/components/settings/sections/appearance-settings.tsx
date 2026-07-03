@@ -2,7 +2,7 @@
 
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
-import { useTheme } from "next-themes"
+import { useTheme } from "@/components/providers/theme-provider"
 import { SettingsFormWrapper } from "../settings-form-wrapper"
 import { useState } from "react"
 

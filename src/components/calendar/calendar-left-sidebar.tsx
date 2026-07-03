@@ -44,7 +44,7 @@ export function CalendarLeftSidebar({
   const [now, setNow] = useState(new Date())
 
   useEffect(() => {
-    const interval = setInterval(() => setNow(new Date()), 60_000)
+    const interval = setInterval(() => setNow(new Date()), 10_000)
     return () => clearInterval(interval)
   }, [])
 
@@ -68,7 +68,7 @@ export function CalendarLeftSidebar({
     router.push(`/calendar?${params.toString()}`)
   }
 
-  // Up Next — next 3 appointments with countdown
+  // Up Next: next 3 appointments with countdown
   const upcoming = appointments
     .filter(a => a.startTime >= now && a.status !== "cancelled")
     .sort((a, b) => a.startTime.getTime() - b.startTime.getTime())
@@ -148,8 +148,8 @@ export function CalendarLeftSidebar({
                 <div
                   key={a.id}
                   className="flex items-start gap-2 p-2 rounded-lg hover:bg-muted/40 transition-colors cursor-pointer"
-                  title={`${a.customer.firstName} ${a.customer.lastName} — ${a.service.name} at ${format(a.startTime, "h:mm a")} (${statusLabel})`}
-                  onClick={() => window.location.href = `/appointments/${a.id}`}
+                  title={`${a.customer.firstName} ${a.customer.lastName} - ${a.service.name} at ${format(a.startTime, "h:mm a")} (${statusLabel})`}
+                  onClick={() => router.push(`/appointments/${a.id}`)}
                 >
                   <div className={cn(
                     "w-10 h-10 rounded-lg flex flex-col items-center justify-center shrink-0 text-white",
@@ -159,9 +159,9 @@ export function CalendarLeftSidebar({
                     <span className="text-[7px] leading-none mt-0.5 uppercase">{format(a.startTime, "a")}</span>
                   </div>
                   <div className="flex-1 min-w-0 overflow-hidden">
-                    <div className="font-medium text-xs leading-tight">{a.customer.firstName} {a.customer.lastName}</div>
-                    <div className="text-[10px] text-muted-foreground leading-tight mt-0.5">{a.service.name}</div>
-                    <div className="text-[9px] text-muted-foreground/70 leading-tight mt-0.5">{statusLabel} · {a.staff?.name ?? "Any staff"}</div>
+                    <div className="font-medium text-xs leading-tight truncate">{a.customer.firstName} {a.customer.lastName}</div>
+                    <div className="text-[10px] text-muted-foreground leading-tight mt-0.5 truncate">{a.service.name}</div>
+                    <div className="mt-0.5 truncate text-[9px] leading-tight text-muted-foreground/70">{statusLabel} - {a.staff?.name ?? "Any staff"}</div>
                   </div>
                   <div className={cn(
                     "text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 whitespace-nowrap",

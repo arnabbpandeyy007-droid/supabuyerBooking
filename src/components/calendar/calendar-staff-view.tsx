@@ -2,10 +2,11 @@
 
 import { useState, useEffect } from "react"
 import Link from "next/link"
-import { format, isToday, differenceInMinutes, addMinutes } from "date-fns"
+import { useRouter } from "next/navigation"
+import { format, isToday } from "date-fns"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Check, Clock, AlertTriangle, ChevronRight } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { Check, Clock, ChevronRight } from "lucide-react"
+import { cn, getTextColorForBg } from "@/lib/utils"
 
 type Appt = {
   id: string
@@ -20,12 +21,23 @@ type Appt = {
 
 type Staff = { id: string; name: string; color: string }
 
-const START_HOUR = 8
-const END_HOUR = 20
 const HOUR_HEIGHT = 52
 
-function formatCurrency(amount: number, currency: string) {
-  try { return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount) } catch { return `₹${amount}` }
+function isStaffNonWorking(
+  staffId: string,
+  dayOfWeek: number,
+  hour: number,
+  workingHours: { dayOfWeek: number; startTime: string; endTime: string; isWorking: boolean; staffId: string | null }[]
+): boolean {
+  let schedule = workingHours.find(w => w.staffId === staffId && w.dayOfWeek === dayOfWeek)
+  if (!schedule) {
+    schedule = workingHours.find(w => !w.staffId && w.dayOfWeek === dayOfWeek)
+  }
+  if (!schedule) return false
+  if (!schedule.isWorking) return true
+  const startH = parseInt(schedule.startTime.split(":")[0])
+  const endH = parseInt(schedule.endTime.split(":")[0])
+  return hour < startH || hour >= endH
 }
 
 export function CalendarStaffView({
@@ -33,19 +45,37 @@ export function CalendarStaffView({
   staff,
   currentDate,
   currency,
+  workingHours = [],
+  showAvailability = false,
 }: {
   appointments: Appt[]
   staff: Staff[]
   currentDate: Date
   currency: string
+  workingHours?: { dayOfWeek: number; startTime: string; endTime: string; isWorking: boolean; staffId: string | null }[]
+  showAvailability?: boolean
 }) {
+  const router = useRouter()
   const [now, setNow] = useState(new Date())
   useEffect(() => {
     const interval = setInterval(() => setNow(new Date()), 60_000)
     return () => clearInterval(interval)
   }, [])
 
-  const hours = Array.from({ length: END_HOUR - START_HOUR + 1 }, (_, i) => i + START_HOUR)
+  // Determine dynamic hours range based on appointments
+  let startHour = 8
+  let endHour = 20
+  if (appointments.length > 0) {
+    const hours = appointments.map(a => a.startTime.getHours())
+    const endHours = appointments.map(a => a.endTime.getHours())
+    const minHour = Math.min(...hours) - 1
+    const maxHour = Math.max(...endHours) + 1
+    
+    startHour = Math.max(0, Math.min(8, minHour))
+    endHour = Math.min(23, Math.max(20, maxHour))
+  }
+
+  const hours = Array.from({ length: endHour - startHour + 1 }, (_, i) => i + startHour)
 
   // Group by staff
   const apptsByStaff = new Map<string, Appt[]>()
@@ -63,7 +93,7 @@ export function CalendarStaffView({
   const total = appointments.length
 
   // Capacity per staff (booked hours / available hours)
-  const availableHours = END_HOUR - START_HOUR
+  const availableHours = endHour - startHour
   const capacityByStaff = staff.map(s => {
     const appts = apptsByStaff.get(s.id) ?? []
     const bookedMins = appts.reduce((sum, a) => sum + (a.endTime.getTime() - a.startTime.getTime()) / (60 * 1000), 0)
@@ -76,31 +106,60 @@ export function CalendarStaffView({
     .filter(a => a.startTime >= now && a.status !== "cancelled")
     .sort((a, b) => a.startTime.getTime() - b.startTime.getTime())[0]
 
+  async function handleRescheduleAndReassign(apptId: string, newStart: Date, newStaffId: string) {
+    try {
+      const appt = appointments.find(x => x.id === apptId)
+      if (!appt) return
+      
+      const durationMs = appt.endTime.getTime() - appt.startTime.getTime()
+      const newEnd = new Date(newStart.getTime() + durationMs)
+      
+      const res = await fetch(`/api/appointments/${apptId}/reschedule`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          startTime: newStart.toISOString(),
+          endTime: newEnd.toISOString(),
+          staffId: newStaffId,
+        })
+      })
+      if (res.ok) {
+        router.refresh()
+      } else {
+        const data = await res.json()
+        alert(data.error || "Failed to reassign")
+      }
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
   return (
-    <div className="flex h-full">
+    <div className="flex h-full overflow-hidden">
       {/* Staff columns */}
       <div className="flex-1 overflow-x-auto scrollbar-premium">
-        <div className="min-w-[600px] p-4">
-          <div className="mb-3">
+        <div className="min-w-[600px] p-4 flex flex-col h-[calc(100vh-14rem)]">
+          <div className="mb-3 shrink-0">
             <h2 className="text-lg font-semibold">Staff Resource View</h2>
             <p className="text-sm text-muted-foreground">{format(currentDate, "EEEE, MMMM d, yyyy")}</p>
           </div>
 
-          {/* Staff headers */}
-          <div className="flex gap-2 mb-2">
-            <div className="w-16 shrink-0" />
-            {staff.map(s => (
-              <div key={s.id} className="flex-1 min-w-[120px] text-center p-2 rounded-lg bg-muted/40">
-                <div className="w-10 h-10 rounded-full mx-auto flex items-center justify-center text-white text-xs font-bold" style={{ background: s.color }}>
-                  {s.name.split(" ").map(p => p[0]).slice(0, 2).join("")}
+          <div className="flex-1 overflow-y-auto scrollbar-premium relative pr-2">
+            {/* Staff headers */}
+            <div className="flex gap-2 mb-2 sticky top-0 bg-background/95 backdrop-blur-md z-30 py-2 border-b">
+              <div className="w-16 shrink-0" />
+              {staff.map(s => (
+                <div key={s.id} className="flex-1 min-w-[120px] text-center p-2 rounded-lg bg-muted/40 shadow-sm border border-border/40">
+                  <div className="w-10 h-10 rounded-full mx-auto flex items-center justify-center text-white text-xs font-bold" style={{ background: s.color }}>
+                    {s.name.split(" ").map(p => p[0]).slice(0, 2).join("")}
+                  </div>
+                  <div className="text-xs font-medium mt-1 truncate">{s.name}</div>
                 </div>
-                <div className="text-xs font-medium mt-1 truncate">{s.name}</div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
 
-          {/* Time grid + staff columns */}
-          <div className="flex gap-2 relative">
+            {/* Time grid + staff columns */}
+            <div className="flex gap-2 relative mt-2">
             {/* Time labels */}
             <div className="w-16 shrink-0">
               {hours.map(h => (
@@ -115,33 +174,82 @@ export function CalendarStaffView({
               const dayAppts = apptsByStaff.get(s.id) ?? []
               return (
                 <div key={s.id} className="flex-1 min-w-[120px] relative border-l">
-                  {/* Hour lines */}
-                  {hours.map(h => (
-                    <div key={h} className="border-t border-border/40" style={{ height: HOUR_HEIGHT }} />
-                  ))}
+                  {/* Hour cells / Drop targets */}
+                  {hours.map(h => {
+                    const dayOfWeek = currentDate.getDay()
+                    const isNonWorkingHour = showAvailability && isStaffNonWorking(s.id, dayOfWeek, h, workingHours)
+                    return (
+                      <div
+                        key={h}
+                        className={cn(
+                          "border-t border-border/40 relative hover:bg-primary/[0.01]",
+                          isNonWorkingHour && "bg-muted/10 opacity-70"
+                        )}
+                        style={{
+                          height: HOUR_HEIGHT,
+                          ...(isNonWorkingHour
+                            ? { backgroundImage: "repeating-linear-gradient(45deg, var(--border) 0px, var(--border) 1px, transparent 1px, transparent 8px)" }
+                            : {})
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault()
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault()
+                          const apptId = e.dataTransfer.getData("text/plain")
+                          if (!apptId) return
+                          const newStart = new Date(currentDate)
+                          newStart.setHours(h, 0, 0, 0)
+                          handleRescheduleAndReassign(apptId, newStart, s.id)
+                        }}
+                      />
+                    )
+                  })}
                   {/* Current time indicator */}
-                  {isToday(currentDate) && now.getHours() >= START_HOUR && now.getHours() <= END_HOUR && (
-                    <div className="absolute left-0 right-0 z-20 pointer-events-none" style={{ top: ((now.getHours() - START_HOUR) + now.getMinutes() / 60) * HOUR_HEIGHT }}>
+                  {isToday(currentDate) && now.getHours() >= startHour && now.getHours() <= endHour && (
+                    <div className="absolute left-0 right-0 z-20 pointer-events-none" style={{ top: ((now.getHours() - startHour) + now.getMinutes() / 60) * HOUR_HEIGHT }}>
                       <div className="h-0.5 bg-red-500" />
                     </div>
                   )}
                   {/* Appointments */}
                   {dayAppts.map(a => {
-                    const top = ((a.startTime.getHours() - START_HOUR) + a.startTime.getMinutes() / 60) * HOUR_HEIGHT
-                    const height = Math.max(((a.endTime.getTime() - a.startTime.getTime()) / (60 * 1000) / 60) * HOUR_HEIGHT, 22)
+                    const top = ((a.startTime.getHours() - startHour) + a.startTime.getMinutes() / 60) * HOUR_HEIGHT
+                    const height = Math.max(((a.endTime.getTime() - a.startTime.getTime()) / (60 * 1000) / 60) * HOUR_HEIGHT, 26)
+                    const isShort = height < 36
+                    const textColor = getTextColorForBg(a.service.color)
+
                     return (
                       <Link
                         key={a.id}
                         href={`/appointments/${a.id}`}
-                        className="absolute left-0.5 right-0.5 rounded-lg text-white text-[10px] p-1 overflow-hidden hover:shadow-lg hover:z-30 transition-all"
-                        style={{ top, height, background: a.service.color }}
+                        draggable={true}
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData("text/plain", a.id)
+                          e.dataTransfer.effectAllowed = "move"
+                        }}
+                        className="absolute left-0.5 right-0.5 rounded-lg p-1 overflow-hidden hover:shadow-lg hover:z-30 transition-all"
+                        style={{ top, height, background: a.service.color, color: textColor }}
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold">{format(a.startTime, "h:mm")}</span>
-                          {a.status === "confirmed" && <Check className="w-2.5 h-2.5" />}
-                          {a.status === "pending" && <Clock className="w-2.5 h-2.5" />}
-                        </div>
-                        <div className="font-semibold truncate">{a.customer.firstName}</div>
+                        {isShort ? (
+                          <div className="flex items-center gap-1 text-[9px] leading-none truncate w-full h-full">
+                            <span className="font-bold shrink-0">{format(a.startTime, "h:mm")}</span>
+                            <span className="opacity-70 shrink-0">|</span>
+                            <span className="font-semibold truncate shrink min-w-0">{a.customer.firstName}</span>
+                            <div className="ml-auto shrink-0 flex items-center">
+                              {a.status === "confirmed" && <Check className="w-2.5 h-2.5" />}
+                              {a.status === "pending" && <Clock className="w-2.5 h-2.5" />}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex flex-col h-full justify-between">
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold">{format(a.startTime, "h:mm")}</span>
+                              {a.status === "confirmed" && <Check className="w-2.5 h-2.5" />}
+                              {a.status === "pending" && <Clock className="w-2.5 h-2.5" />}
+                            </div>
+                            <div className="font-semibold truncate mt-0.5">{a.customer.firstName}</div>
+                          </div>
+                        )}
                       </Link>
                     )
                   })}
@@ -151,8 +259,9 @@ export function CalendarStaffView({
           </div>
         </div>
       </div>
+    </div>
 
-      {/* Right summary panel (matching screen 3) */}
+      {/* Right summary panel */}
       <div className="w-64 shrink-0 hidden xl:flex flex-col gap-3 p-3 border-l bg-card/30 overflow-y-auto scrollbar-premium">
         {/* Daily Summary donut */}
         <Card className="shadow-premium">
@@ -214,7 +323,7 @@ export function CalendarStaffView({
                 <div className="flex items-center gap-2">
                   <div className="flex-1 min-w-0">
                     <div className="font-medium text-sm truncate">{next.customer.firstName} {next.customer.lastName}</div>
-                    <div className="text-xs text-muted-foreground truncate">{next.service.name} · {format(next.startTime, "h:mm a")}</div>
+                    <div className="truncate text-xs text-muted-foreground">{next.service.name} - {format(next.startTime, "h:mm a")}</div>
                   </div>
                   <ChevronRight className="w-4 h-4 text-primary" />
                 </div>

@@ -8,9 +8,7 @@ import { CalendarStaffView } from "@/components/calendar/calendar-staff-view"
 import { CalendarDayView } from "@/components/calendar/calendar-day-view"
 import { startOfWeek, addDays, endOfWeek, format, startOfDay, endOfDay } from "date-fns"
 import { Card, CardContent } from "@/components/ui/card"
-import { CalendarX, Plus, Zap, Share2, BarChart3 } from "lucide-react"
-import Link from "next/link"
-import { Button } from "@/components/ui/button"
+import { CalendarX, Zap, Share2, BarChart3 } from "lucide-react"
 
 export default async function CalendarPage({
   searchParams,
@@ -38,22 +36,29 @@ export default async function CalendarPage({
     end = addDays(start, 42)
   }
 
-  const [appointments, staff, services] = await Promise.all([
+  const [appointments, staff, services, customers, workingHours, locations] = await Promise.all([
     db.appointment.findMany({
       where: {
         organizationId: org.id,
         startTime: { gte: start, lt: end },
-        status: { notIn: ["cancelled"] },
+        status: sp.status ? (sp.status as any) : { notIn: ["cancelled"] },
         ...(sp.staffId ? { staffId: sp.staffId } : {}),
         ...(sp.serviceId ? { serviceId: sp.serviceId } : {}),
-        ...(sp.status ? { status: sp.status } : {}),
         ...(sp.paymentStatus ? { paymentStatus: sp.paymentStatus } : {}),
+        ...(sp.locationId ? { locationId: sp.locationId } : {}),
       },
       include: { service: true, staff: true, customer: true },
       orderBy: { startTime: "asc" },
     }),
-    db.staffProfile.findMany({ where: { organizationId: org.id, isActive: true }, orderBy: { name: "asc" } }),
+    db.staffProfile.findMany({
+      where: { organizationId: org.id, isActive: true },
+      include: { services: true },
+      orderBy: { name: "asc" }
+    }),
     db.service.findMany({ where: { organizationId: org.id }, orderBy: { name: "asc" } }),
+    db.customer.findMany({ where: { organizationId: org.id }, orderBy: { firstName: "asc" } }),
+    db.workingHours.findMany({ where: { organizationId: org.id } }),
+    db.location.findMany({ where: { organizationId: org.id }, orderBy: { name: "asc" } }),
   ])
 
   // Search filter
@@ -107,7 +112,7 @@ export default async function CalendarPage({
   const headerLabel = currentView === "day"
     ? format(targetDate, "EEEE, MMMM d, yyyy")
     : currentView === "week"
-    ? `${format(startOfWeek(targetDate, { weekStartsOn: 1 }), "MMM d")} – ${format(endOfWeek(targetDate, { weekStartsOn: 1 }), "MMM d, yyyy")}`
+    ? `${format(startOfWeek(targetDate, { weekStartsOn: 1 }), "MMM d")} - ${format(endOfWeek(targetDate, { weekStartsOn: 1 }), "MMM d, yyyy")}`
     : format(targetDate, "MMMM yyyy")
 
   const sidebarAppts = mappedAppts.map(a => ({
@@ -128,24 +133,34 @@ export default async function CalendarPage({
     serviceId: sp.serviceId ?? "",
     status: sp.status ?? "",
     paymentStatus: sp.paymentStatus ?? "",
+    locationId: sp.locationId ?? "",
   }
 
-  const hasFilters = sp.q || sp.staffId || sp.serviceId || sp.status || sp.paymentStatus
+  const hasFilters = sp.q || sp.staffId || sp.serviceId || sp.status || sp.paymentStatus || sp.locationId
+
+  const toolbarStaff = staff.map(s => ({
+    id: s.id,
+    name: s.name,
+    services: s.services.map(x => ({ serviceId: x.serviceId }))
+  }))
 
   return (
-    <div className="flex flex-col h-[calc(100vh-3.5rem)]">
+    <div className="flex h-[calc(100vh-9rem)] flex-col overflow-hidden md:h-[calc(100vh-4rem)]">
       <CalendarToolbar
         currentView={currentView as "day" | "week" | "month" | "agenda"}
         currentDate={targetDate}
         headerLabel={headerLabel}
-        staff={staff.map(s => ({ id: s.id, name: s.name }))}
-        services={services.map(s => ({ id: s.id, name: s.name }))}
+        staff={toolbarStaff}
+        services={services.map(s => ({ id: s.id, name: s.name, durationMin: s.durationMin }))}
         filters={filters}
         search={sp.q ?? ""}
+        customers={customers.map(c => ({ id: c.id, firstName: c.firstName, lastName: c.lastName, email: c.email }))}
+        organizationId={org.id}
+        locations={locations.map(l => ({ id: l.id, name: l.name }))}
       />
 
       <div className="flex flex-1 min-h-0">
-        {/* Left sidebar — mini calendar + Up Next */}
+        {/* Left sidebar with mini calendar and Up Next */}
         <CalendarLeftSidebar
           appointments={sidebarAppts}
           currentDate={targetDate}
@@ -186,11 +201,13 @@ export default async function CalendarPage({
             </div>
           )}
 
-          {/* Week view — time grid */}
+          {/* Week view time grid */}
           {currentView === "week" && (
             <CalendarWeekGrid
               appointments={mappedAppts}
               currentDate={targetDate}
+              workingHours={workingHours}
+              showAvailability={sp.showAvailability === "true"}
             />
           )}
 
@@ -200,6 +217,8 @@ export default async function CalendarPage({
               appointments={mappedAppts}
               currentDate={targetDate}
               timezone={org.timezone}
+              workingHours={workingHours}
+              showAvailability={sp.showAvailability === "true"}
             />
           )}
 
@@ -210,6 +229,8 @@ export default async function CalendarPage({
               staff={mappedStaff}
               currentDate={targetDate}
               currency={org.currency}
+              workingHours={workingHours}
+              showAvailability={sp.showAvailability === "true"}
             />
           )}
         </div>

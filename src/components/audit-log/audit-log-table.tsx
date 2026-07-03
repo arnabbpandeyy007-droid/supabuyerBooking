@@ -39,10 +39,16 @@ export function AuditLogTable({
   logs,
   currentAction,
   currentActor,
+  currentPage,
+  totalPages,
+  totalEntries,
 }: {
   logs: Log[]
   currentAction?: string
   currentActor?: string
+  currentPage: number
+  totalPages: number
+  totalEntries: number
 }) {
   const router = useRouter()
   const [action, setAction] = useState(currentAction ?? "")
@@ -52,6 +58,16 @@ export function AuditLogTable({
     const params = new URLSearchParams()
     if (action) params.set("action", action)
     if (actor) params.set("actor", actor)
+    // Reset to page 1 on new filter
+    params.set("page", "1")
+    router.push(`/audit-log?${params.toString()}`)
+  }
+
+  function changePage(p: number) {
+    const params = new URLSearchParams()
+    if (action) params.set("action", action)
+    if (actor) params.set("actor", actor)
+    params.set("page", String(p))
     router.push(`/audit-log?${params.toString()}`)
   }
 
@@ -129,6 +145,32 @@ export function AuditLogTable({
           </div>
         </CardContent>
       </Card>
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between border-t pt-3 mt-3 text-sm">
+          <p className="text-xs text-muted-foreground">
+            Showing page {currentPage} of {totalPages} ({totalEntries} entries total)
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={currentPage <= 1}
+              onClick={() => changePage(currentPage - 1)}
+            >
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={currentPage >= totalPages}
+              onClick={() => changePage(currentPage + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

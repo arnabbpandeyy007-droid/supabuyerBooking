@@ -32,11 +32,13 @@ export function NewAppointmentForm({
   services,
   staff,
   customers,
+  onSuccess,
 }: {
   organizationId: string
   services: Service[]
   staff: Staff[]
   customers: Customer[]
+  onSuccess?: () => void
 }) {
   const router = useRouter()
   const [form, setForm] = useState({
@@ -111,7 +113,11 @@ export function NewAppointmentForm({
     }
     const data = await res.json()
     toast.success("Appointment created")
-    router.push(`/appointments/${data.id}`)
+    if (onSuccess) {
+      onSuccess()
+    } else {
+      router.push(`/appointments/${data.id}`)
+    }
     router.refresh()
   }
 

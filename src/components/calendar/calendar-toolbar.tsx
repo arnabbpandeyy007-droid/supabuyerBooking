@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { useRouter, usePathname } from "next/navigation"
+import { useState, useEffect } from "react"
+import { useRouter, usePathname, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { format, parseISO } from "date-fns"
 import { Button } from "@/components/ui/button"
@@ -12,6 +12,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet"
+import { NewAppointmentForm } from "@/components/appointments/new-appointment-form"
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -24,6 +32,7 @@ import {
   X,
   RotateCcw,
   Users,
+  Eye,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import {
@@ -44,20 +53,36 @@ export function CalendarToolbar({
   services,
   filters,
   search,
+  customers,
+  organizationId,
+  locations = [],
 }: {
   currentView: View
   currentDate: Date
   headerLabel: string
-  staff: { id: string; name: string }[]
-  services: { id: string; name: string }[]
-  filters: { staffId: string; serviceId: string; status: string; paymentStatus: string }
+  staff: { id: string; name: string; services: { serviceId: string }[] }[]
+  services: { id: string; name: string; durationMin: number }[]
+  filters: { staffId: string; serviceId: string; status: string; paymentStatus: string; locationId?: string }
   search: string
+  customers: { id: string; firstName: string; lastName: string; email: string }[]
+  organizationId: string
+  locations?: { id: string; name: string }[]
 }) {
   const router = useRouter()
   const pathname = usePathname()
+  const searchParams = useSearchParams()
   const [showFilters, setShowFilters] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState(false)
   const [dateInput, setDateInput] = useState(format(currentDate, "yyyy-MM-dd"))
   const [searchInput, setSearchInput] = useState(search)
+
+  // Real-time synchronization polling (every 15 seconds)
+  useEffect(() => {
+    const interval = setInterval(() => {
+      router.refresh()
+    }, 15000)
+    return () => clearInterval(interval)
+  }, [router])
 
   // Build URL params preserving existing filters
   function buildUrl(overrides: Record<string, string | undefined>) {
@@ -69,6 +94,7 @@ export function CalendarToolbar({
     if (allFilters.serviceId) params.set("serviceId", allFilters.serviceId)
     if (allFilters.status) params.set("status", allFilters.status)
     if (allFilters.paymentStatus) params.set("paymentStatus", allFilters.paymentStatus)
+    if (allFilters.locationId) params.set("locationId", allFilters.locationId)
     const q = overrides.q !== undefined ? overrides.q : searchInput
     if (q) params.set("q", q)
     return `${pathname}?${params.toString()}`
@@ -119,24 +145,24 @@ export function CalendarToolbar({
 
   function onSearchChange(v: string) {
     setSearchInput(v)
-    // Debounce via URL — for simplicity, update immediately
+    // Keep the URL as the source of truth for shared calendar links.
     router.push(buildUrl({ q: v || undefined }))
   }
 
   const activeFilterCount = Object.values(filters).filter(Boolean).length
 
   return (
-    <div className="sticky top-0 z-30 bg-background/95 backdrop-blur-md border-b">
+    <div className="sticky top-0 z-30 border-b bg-card/90 backdrop-blur-xl">
       {/* Row 1: Search + CTA + user */}
-      <div className="flex items-center gap-3 px-4 py-2.5 border-b">
+      <div className="flex items-center gap-3 border-b px-4 py-2.5">
         {/* Global search */}
-        <div className="relative flex-1 max-w-md">
+        <div className="relative flex-1 max-w-xl">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
             placeholder="Search appointments, customers, staff..."
             value={searchInput}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="pl-9 h-9 bg-muted/50 border-0 focus-visible:ring-1"
+            className="h-9 border-transparent bg-muted/55 pl-9 focus-visible:border-ring"
           />
           {searchInput && (
             <button
@@ -149,16 +175,30 @@ export function CalendarToolbar({
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          <Button size="sm" asChild className="shadow-premium">
-            <Link href="/appointments/new">
-              <Plus className="w-4 h-4 mr-1" />New Appointment
-            </Link>
-          </Button>
+          <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+            <SheetTrigger asChild>
+              <Button size="sm" className="cursor-pointer shadow-premium">
+                <Plus className="w-4 h-4 mr-1" />New Appointment
+              </Button>
+            </SheetTrigger>
+            <SheetContent className="sm:max-w-md overflow-y-auto scrollbar-premium">
+              <SheetHeader className="mb-4">
+                <SheetTitle>New Appointment</SheetTitle>
+              </SheetHeader>
+              <NewAppointmentForm
+                organizationId={organizationId}
+                services={services}
+                staff={staff}
+                customers={customers}
+                onSuccess={() => setSheetOpen(false)}
+              />
+            </SheetContent>
+          </Sheet>
         </div>
       </div>
 
       {/* Row 2: Navigation + view switcher + actions */}
-      <div className="flex items-center gap-2 px-4 py-2 overflow-x-auto">
+      <div className="flex items-center gap-2 overflow-x-auto px-4 py-2 scrollbar-premium">
         {/* Today + nav */}
         <div className="flex items-center gap-1">
           <Button variant="outline" size="sm" onClick={() => navigate("today")} className="h-8">
@@ -173,7 +213,7 @@ export function CalendarToolbar({
         </div>
 
         {/* Date label + picker */}
-        <h2 className="text-base font-semibold ml-1 whitespace-nowrap">{headerLabel}</h2>
+        <h2 className="ml-1 whitespace-nowrap text-base font-semibold">{headerLabel}</h2>
         <div className="relative ml-1">
           <Popover>
             <PopoverTrigger asChild>
@@ -194,8 +234,25 @@ export function CalendarToolbar({
           </Popover>
         </div>
 
+        {/* Quick Staff Filter selector */}
+        <div className="w-36 shrink-0 ml-1">
+          <Select value={filters.staffId || "all"} onValueChange={(v) => onFilterChange("staffId", v === "all" ? "" : v)}>
+            <SelectTrigger className="h-8 text-xs bg-muted/40 border-border/60 hover:bg-muted/70 transition-colors">
+              <SelectValue placeholder="Staff Filter" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Staff</SelectItem>
+              {staff.map((s) => (
+                <SelectItem key={s.id} value={s.id}>
+                  {s.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
         <div className="ml-auto flex items-center gap-1.5">
-          {/* View switcher — Day/Week/Month only (time-range views) */}
+          {/* View switcher for time-range views */}
           <div className="inline-flex rounded-lg border bg-muted/50 p-0.5">
             {(["day", "week", "month"] as View[]).map((v) => (
               <button
@@ -213,16 +270,46 @@ export function CalendarToolbar({
             ))}
           </div>
 
-          {/* Staff view toggle — separate from time-range views */}
+          {/* Staff view toggle */}
           <Button
             variant={currentView === "agenda" ? "default" : "outline"}
             size="sm"
-            className="h-8"
+            className="h-8 shrink-0"
             onClick={() => changeView("agenda")}
           >
             <Users className="w-3.5 h-3.5 mr-1" />
             Staff View
           </Button>
+
+          {/* Availability overlay shading toggle */}
+          <Button
+            variant={searchParams.get("showAvailability") === "true" ? "default" : "outline"}
+            size="sm"
+            className="h-8 shrink-0"
+            onClick={() => {
+              const p = new URLSearchParams(searchParams.toString())
+              if (searchParams.get("showAvailability") === "true") {
+                p.delete("showAvailability")
+              } else {
+                p.set("showAvailability", "true")
+              }
+              router.push(`${pathname}?${p.toString()}`)
+            }}
+          >
+            <Eye className="h-3.5 w-3.5" />
+            {searchParams.get("showAvailability") === "true" ? "Shading On" : "Shading Off"}
+          </Button>
+
+          {activeFilterCount > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onResetFilters}
+              className="h-8 text-xs text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 shrink-0"
+            >
+              <RotateCcw className="w-3 h-3 mr-1" />Clear Filters
+            </Button>
+          )}
 
           {/* Filters */}
           <Popover open={showFilters} onOpenChange={setShowFilters}>
@@ -292,12 +379,28 @@ export function CalendarToolbar({
                     </SelectContent>
                   </Select>
                 </div>
+                {locations.length > 0 && (
+                  <div className="space-y-2">
+                    <label className="text-xs text-muted-foreground">Location</label>
+                    <Select value={filters.locationId || "all"} onValueChange={(v) => onFilterChange("locationId", v === "all" ? "" : v)}>
+                      <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="All locations" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All locations</SelectItem>
+                        {locations.map((l) => (
+                          <SelectItem key={l.id} value={l.id}>
+                            {l.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
               </div>
             </PopoverContent>
           </Popover>
 
           {/* Print */}
-          <Button variant="outline" size="sm" className="h-8" asChild>
+          <Button variant="outline" size="sm" className="hidden h-8 sm:inline-flex" asChild>
             <Link href={`/schedule-print?date=${format(currentDate, "yyyy-MM-dd")}`} target="_blank">
               <Printer className="w-3.5 h-3.5 mr-1" />Print
             </Link>

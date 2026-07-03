@@ -1,11 +1,11 @@
 "use client"
 
-import { useState, useCallback } from "react"
+import { useCallback, useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
+import { History, Loader2, RotateCcw, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Loader2, Save, RotateCcw, History } from "lucide-react"
-import Link from "next/link"
 
 export function SettingsFormWrapper({
   title,
@@ -57,32 +57,31 @@ export function SettingsFormWrapper({
   }
 
   return (
-    <div className="max-w-3xl mx-auto p-6">
-      {/* Header */}
+    <div className="mx-auto w-full max-w-4xl p-4 md:p-6 lg:p-8">
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold">{title}</h1>
-        <p className="text-sm text-muted-foreground mt-1">{description}</p>
+        <h1 className="text-2xl font-semibold md:text-3xl">{title}</h1>
+        <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p>
       </div>
 
-      {/* Form */}
-      {children(data, setData)}
+      <div className="surface-panel p-5 md:p-6">
+        {children(data, setData)}
+      </div>
 
-      {/* Action bar */}
-      <div className="sticky bottom-0 -mx-6 px-6 py-3 mt-8 border-t bg-background/95 backdrop-blur flex items-center justify-between">
+      <div className="sticky bottom-0 -mx-4 mt-8 flex items-center justify-between border-t bg-background/90 px-4 py-3 backdrop-blur md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
         <div className="flex items-center gap-2">
-          {dirty && <span className="text-xs text-amber-600">● Unsaved changes</span>}
+          {dirty && <span className="rounded-full bg-amber-500/10 px-2 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">Unsaved changes</span>}
         </div>
         <div className="flex items-center gap-2">
           {auditLink && (
             <Button variant="ghost" size="sm" asChild>
-              <Link href={auditLink}><History className="w-3.5 h-3.5 mr-1" />Audit</Link>
+              <Link href={auditLink}><History className="h-3.5 w-3.5" />Audit</Link>
             </Button>
           )}
           <Button variant="outline" size="sm" onClick={handleReset} disabled={!dirty || saving}>
-            <RotateCcw className="w-3.5 h-3.5 mr-1" />Reset
+            <RotateCcw className="h-3.5 w-3.5" />Reset
           </Button>
           <Button size="sm" onClick={handleSave} disabled={!dirty || saving}>
-            {saving ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Save className="w-3.5 h-3.5 mr-1" />}
+            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
             Save changes
           </Button>
         </div>

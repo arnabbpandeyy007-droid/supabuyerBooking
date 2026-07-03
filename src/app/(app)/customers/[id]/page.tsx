@@ -93,8 +93,16 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
           <Card>
             <CardHeader><CardTitle className="text-base">Contact</CardTitle></CardHeader>
             <CardContent className="space-y-2 text-sm">
-              <div className="flex items-center gap-2"><Mail className="w-3.5 h-3.5 text-muted-foreground" />{customer.email}</div>
-              {customer.phone && <div className="flex items-center gap-2"><Phone className="w-3.5 h-3.5 text-muted-foreground" />{customer.phone}</div>}
+              <div className="flex items-center gap-2 min-w-0 overflow-hidden">
+                <Mail className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                <span className="truncate">{customer.email}</span>
+              </div>
+              {customer.phone && (
+                <div className="flex items-center gap-2 min-w-0 overflow-hidden">
+                  <Phone className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                  <span className="truncate">{customer.phone}</span>
+                </div>
+              )}
               {customer.notes && (
                 <div className="pt-2 border-t">
                   <p className="text-xs text-muted-foreground mb-1">Notes</p>
